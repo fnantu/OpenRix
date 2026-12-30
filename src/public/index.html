@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — Self-Hosted Streaming Chatbot & OBS Overlay Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/dashboard.css" />
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <span class="brand-badge">OR</span>
+        <span>OpenRix</span>
+      </div>
+      <button class="lang-switch" id="lang-btn" title="Switch Language">TR / EN</button>
+    </div>
+
+    <nav class="nav-list">
+      <button class="nav-btn active" data-tab="overview">
+        <span>📊</span> <span data-i18n="nav_overview">Genel Bakış & Canlı Test</span>
+      </button>
+      <button class="nav-btn" data-tab="platforms">
+        <span>🔌</span> <span data-i18n="nav_platforms">Platform & Bot Bağlantısı</span>
+      </button>
+      <button class="nav-btn" data-tab="commands">
+        <span>⚡</span> <span data-i18n="nav_commands">Komutlar (!komut)</span>
+      </button>
+      <button class="nav-btn" data-tab="timers">
+        <span>⏱️</span> <span data-i18n="nav_timers">Zamanlayıcılar (Timers)</span>
+      </button>
+      <button class="nav-btn" data-tab="moderation">
+        <span>🛡️</span> <span data-i18n="nav_moderation">Otomatik Moderasyon</span>
+      </button>
+      <button class="nav-btn" data-tab="chat-overlay">
+        <span>💬</span> <span data-i18n="nav_chat_overlay">OBS Chat Overlay</span>
+      </button>
+      <button class="nav-btn" data-tab="alert-overlay">
+        <span>🔔</span> <span data-i18n="nav_alert_overlay">OBS Bildirim (Alert)</span>
+      </button>
+      <button class="nav-btn" data-tab="goals">
+        <span>🎯</span> <span data-i18n="nav_goals">OBS Hedef Çubuğu</span>
+      </button>
+      <button class="nav-btn" data-tab="interactive">
+        <span>🎁</span> <span data-i18n="nav_interactive">Çekiliş & Canlı Anket</span>
+      </button>
+      <button class="nav-btn" data-tab="loyalty-counters">
+        <span>🪙</span> <span data-i18n="nav_loyalty_counters">Sadakat & Sayaçlar</span>
+      </button>
+      <button class="nav-btn" data-tab="rewards-music">
+        <span>🎵</span> <span data-i18n="nav_rewards_music">Ödül Mağazası & Müzik</span>
+      </button>
+      <button class="nav-btn" data-tab="activity-obs">
+        <span>🎛️</span> <span data-i18n="nav_activity_obs">Etkinlik, Etiket & OBS</span>
+      </button>
+      <button class="nav-btn" data-tab="extras">
+        <span>🎡</span> <span data-i18n="nav_extras">Subathon, Çark & Discord</span>
+      </button>
+      <button class="nav-btn" data-tab="tts-security">
+        <span>🔒</span> <span data-i18n="nav_tts_security">TTS, Güvenlik & Yedek</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      OpenRix v1.4.0 — MIT Open Source<br/>
+      Self-Hosted Stream Suite
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+    <!-- TAB 1: OVERVIEW -->
+    <section class="tab-pane active" id="tab-overview">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="ov_title">Kontrol Merkezi & Canlı Sohbet</h1>
+          <p data-i18n="ov_sub">Kendi sunucunuzda çalışan bağımsız yayın botu ve OBS tarayıcı kaynakları.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="openSetupWizard()">🧭 Kurulum Sihirbazı</button>
+          <button class="btn btn-secondary btn-sm" onclick="openNetworkGuide()">🌐 Uzaktan Erişim Rehberi</button>
+          <a class="btn btn-secondary btn-sm" href="/dock" target="_blank">📱 Canlı Kumanda (/dock)</a>
+          <a class="btn btn-primary btn-sm" href="/api/obs/export-collection" download>🎥 OBS Sahne Paketi İndir</a>
+          <button class="btn btn-danger btn-sm" onclick="triggerPanicMute()">🔇 Acil Sustur</button>
+        </div>
+      </div>
+
+      <div class="grid-3" id="status-cards"></div>
+
+      <!-- PRE-FLIGHT CHECKLIST & ONE-CLICK THEME PRESETS -->
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div class="card">
+          <div class="card-title">
+            <span>✅ Yayına Hazır mıyım? (Pre-Flight Check)</span>
+            <button class="btn btn-primary btn-sm" onclick="goLiveOneClick()">🔴 Yayını Başlat</button>
+          </div>
+          <div id="preflight-list" style="display:flex; flex-direction:column; gap:6px; font-size:13px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎨 Tek Tıkla Hazır Tema Paketleri (Tüm 10 Overlay Birden)</div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
+            Tek tek ayarlamak yerine bir pakete tıklayın; sohbet, bildirim, hedef, anket, sayaç ve etiket ekranlarının hepsi anında uyumlu hale gelsin:
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn btn-secondary btn-sm" style="border-color:#53fc18;" onclick="applyThemePreset('kick_neon')">💚 Kick Neon</button>
+            <button class="btn btn-secondary btn-sm" style="border-color:#9146FF;" onclick="applyThemePreset('twitch_cyber')">💜 Twitch Cyber</button>
+            <button class="btn btn-secondary btn-sm" style="border-color:#ff3b3b;" onclick="applyThemePreset('youtube_clean')">❤️ YouTube Clean</button>
+            <button class="btn btn-secondary btn-sm" style="border-color:#00e5ff;" onclick="applyThemePreset('modern_glass')">🧊 Modern Cam</button>
+            <button class="btn btn-secondary btn-sm" style="border-color:#ff6ec7;" onclick="applyThemePreset('pastel_pink')">🌸 Pastel Pembe</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span data-i18n="obs_links_title">🎥 OBS Tarayıcı Kaynağı (Browser Source) Linkleri</span>
+          </div>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;" data-i18n="obs_links_desc">
+            Bu adresleri OBS Studio içinde "Tarayıcı (Browser)" kaynağı olarak ekleyin:
+          </p>
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">1. Şeffaf Sohbet (Chat Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-chat-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-chat-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">2. Takip & Abone Bildirimleri + TTS (Alert Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-alert-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-alert-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">3. Hedef Çubuğu (Goal Bar Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-goals-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-goals-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">4. Canlı Sohbet Anketi (Poll Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-poll-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-poll-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">5. Canlı Sayaçlar (Counter Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-counters-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-counters-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">6. Yayın Etiketleri — Son Takipçi/Abone (Labels Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-labels-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-labels-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">7. Şu An Çalan Müzik (Music Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-music-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-music-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">8. Subathon / Geri Sayım Sayacı (Timer Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-timer-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-timer-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">9. Çarkıfelek (Wheel of Fortune Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-wheel-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-wheel-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-top:12px;">10. Toplam İzleyici Sayacı (Viewers Overlay):</label>
+          <div class="url-copy-row">
+            <code id="obs-viewers-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('obs-viewers-url')" data-i18n="btn_copy">Kopyala</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span data-i18n="sim_title">🧪 Hızlı Simülasyon & Test Paneli</span>
+          </div>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;" data-i18n="sim_desc">
+            Yayın açık olmasa bile OBS ekranınızı, komutları ve bildirimleri buradan anında test edebilirsiniz:
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <button class="btn btn-primary btn-sm" onclick="sendSimMessage('kick', 'KickIzleyici', 'Selamlar iyi yayınlar kral! 🔥')">
+              💚 Kick Test Mesajı
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('twitch', 'TwitchViewer', 'Selam! Şeffaf OBS ekranı çok iyi duruyor')">
+              💜 Twitch Test Mesajı
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('youtube', 'YouTubeFan', 'YouTube sohbeti de sorunsuz akıyor ❤️')">
+              ❤️ YouTube Test Mesajı
+            </button>
+            <button class="btn btn-primary btn-sm" onclick="sendBurstTest()">
+              🚀 Hızlı Akış Testi (6 Mesaj Arka Arkaya)
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('kick', 'MerakliUye', '!dc')">
+              ⚡ "!dc" Komutunu Test Et
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimAlert('kick', 'subscriber', 'EfsaneAbone', 1)">
+              ⭐ Abone Bildirimi Test
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="clearOverlayChat()">
+              🗑️ OBS Sohbetini Temizle
+            </button>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label data-i18n="manual_msg_lbl">Sohbete veya Overlay'e Özel Mesaj Gönder:</label>
+            <div style="display:flex; gap:8px;">
+              <input class="input" id="custom-sim-text" placeholder="Mesaj veya !komut yazın..." />
+              <button class="btn btn-primary" onclick="sendCustomSim()">Gönder</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="live_chat_feed">💬 Canlı Sohbet & Bot Akışı</span>
+        </div>
+        <div class="live-feed" id="dashboard-chat-feed"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PLATFORMS -->
+    <section class="tab-pane" id="tab-platforms">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="plat_title">Platform & Bot Bağlantıları (%100 Resmi API & OAuth 2.0)</h1>
+          <p data-i18n="plat_sub">Platform Kurallarına (TOS) tam uyumlu Resmi Developer API ve OAuth 2.0 bağlantıları.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-secondary" onclick="openTokenWizard()">
+            📘 Resmi Developer API & OAuth 2.0 Kurulum Rehberi
+          </button>
+          <button class="btn btn-primary" onclick="savePlatforms()" data-i18n="btn_save_connect">Kaydet ve Bağlan</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- KICK -->
+        <div class="card" style="border-top: 3px solid #53fc18;">
+          <div class="card-title">
+            <span>💚 Kick Bağlantısı (Resmi OAuth 2.1 PKCE + Public API v1)</span>
+            <label class="checkbox-row" style="margin:0;">
+              <input type="checkbox" id="kick-enabled" /> Aktif
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Kick Kanal Adı (Slug)</label>
+            <div style="display:flex; gap:8px;">
+              <input class="input" id="kick-channel" placeholder="Örn: kendi_kanal_adiniz" />
+              <button class="btn btn-secondary btn-sm" onclick="lookupKickChatroom()">Resmi API ile Doğrula</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Kick Broadcaster User ID (Resmi OAuth 2.1 ile otomatik alınır)</label>
+            <input class="input" id="kick-chatroom-id" placeholder="OAuth girişi sonrası otomatik dolar" />
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Kick Developer App Client ID</label>
+              <input class="input" id="kick-client-id" placeholder="kick.com/settings/developer Client ID" />
+            </div>
+            <div class="form-group">
+              <label>Kick Developer App Client Secret</label>
+              <input class="input" type="password" id="kick-client-secret" placeholder="Client Secret" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Resmi OAuth 2.0 Access Token (OAuth Girişi ile Otomatik Dolar)</label>
+            <input class="input" type="password" id="kick-token" placeholder="OAuth 2.0 ile bağlandığınızda otomatik kaydedilir" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="startOfficialOAuth('kick')">
+              🔗 Kick ile Resmi Giriş Yap (OAuth 2.1)
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('kick', 'KickTestUser', 'Kick bağlantı simülasyon testi başarılı! 💚')">
+              🧪 Overlay Simülasyon Testi
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendRealBotTest('kick')">
+              🤖 Resmi API ile Test Mesajı At
+            </button>
+          </div>
+        </div>
+
+        <!-- TWITCH -->
+        <div class="card" style="border-top: 3px solid #9146ff;">
+          <div class="card-title">
+            <span>💜 Twitch Bağlantısı (Resmi OAuth 2.0 & Helix/IRC)</span>
+            <label class="checkbox-row" style="margin:0;">
+              <input type="checkbox" id="twitch-enabled" /> Aktif
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Twitch Kanal Adı</label>
+            <input class="input" id="twitch-channel" placeholder="Örn: kanal_adiniz" />
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Twitch Dev Console Client ID</label>
+              <input class="input" id="twitch-client-id" placeholder="dev.twitch.tv Client ID" />
+            </div>
+            <div class="form-group">
+              <label>Twitch Dev Console Client Secret</label>
+              <input class="input" type="password" id="twitch-client-secret" placeholder="Client Secret" />
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Bot Kullanıcı Adı</label>
+              <input class="input" id="twitch-bot-user" placeholder="OAuth ile otomatik alınır" />
+            </div>
+            <div class="form-group">
+              <label>Resmi OAuth Token</label>
+              <input class="input" type="password" id="twitch-token" placeholder="OAuth 2.0 ile otomatik dolar" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="startOfficialOAuth('twitch')">
+              🔗 Twitch ile Resmi Giriş Yap (OAuth 2.0)
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('twitch', 'TwitchTestUser', 'Twitch bağlantı simülasyon testi başarılı! 💜')">
+              🧪 Overlay Simülasyon Testi
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendRealBotTest('twitch')">
+              🤖 Resmi API ile Test Mesajı At
+            </button>
+          </div>
+        </div>
+
+        <!-- YOUTUBE -->
+        <div class="card" style="border-top: 3px solid #ff0000;">
+          <div class="card-title">
+            <span>❤️ YouTube Live Bağlantısı</span>
+            <label class="checkbox-row" style="margin:0;">
+              <input type="checkbox" id="yt-enabled" /> Aktif
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Canlı Yayın Video ID veya Linki</label>
+            <input class="input" id="yt-channel" placeholder="Örn: dQw4w9WgXcQ" />
+          </div>
+          <div class="form-group">
+            <label>YouTube Data API v3 Key (Okuma için)</label>
+            <input class="input" type="password" id="yt-apikey" placeholder="AIzaSy..." />
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Google Cloud OAuth Client ID</label>
+              <input class="input" id="yt-client-id" placeholder="...apps.googleusercontent.com" />
+            </div>
+            <div class="form-group">
+              <label>Google Cloud OAuth Client Secret</label>
+              <input class="input" type="password" id="yt-client-secret" placeholder="GOCSPX-..." />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>YouTube OAuth2 Bearer Token (Mesaj yazmak için)</label>
+            <input class="input" type="password" id="yt-token" placeholder="OAuth 2.0 ile otomatik dolar" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="startOfficialOAuth('youtube')">
+              🔗 YouTube ile Resmi Giriş Yap (OAuth 2.0)
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('youtube', 'YouTubeTestUser', 'YouTube bağlantı simülasyon testi başarılı! ❤️')">
+              🧪 Overlay Simülasyon Testi
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="sendRealBotTest('youtube')">
+              🤖 Resmi API ile Test Mesajı At
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COMMANDS -->
+    <section class="tab-pane" id="tab-commands">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="cmd_title">Sohbet Komutları (!komut)</h1>
+          <p data-i18n="cmd_sub">İzleyiciler sohbete komut yazdığında botun otomatik vereceği yanıtları yönetin.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">➕ Komut Ekle / Düzenle</div>
+          <input type="hidden" id="cmd-id" />
+          <div class="form-group">
+            <label>Komut Tetikleyicisi (Örn: !dc, !insta, !sistem)</label>
+            <input class="input" id="cmd-trigger" placeholder="!dc" />
+          </div>
+          <div class="form-group">
+            <label>Bot Yanıtı (Kullanılabilir değişkenler: <code>{user}</code>, <code>{target}</code>, <code>{channel}</code>, <code>{platform}</code>, <code>{count}</code>)</label>
+            <textarea class="input" id="cmd-response" rows="3" placeholder="Selam @{user}! Discord sunucumuz: https://discord.gg/..."></textarea>
+          </div>
+          <div class="grid-2" style="gap:12px;">
+            <div class="form-group">
+              <label>Bekleme Süresi (Cooldown Saniye)</label>
+              <input class="input" type="number" id="cmd-cooldown" value="10" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Minimum Yetki Seviyesi</label>
+              <select id="cmd-role">
+                <option value="everyone">Herkes (Everyone)</option>
+                <option value="subscriber">Abone (Subscriber)</option>
+                <option value="vip">VIP</option>
+                <option value="moderator">Moderatör</option>
+                <option value="broadcaster">Sadece Yayıncı</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveCommand()">Komutu Kaydet</button>
+          <button class="btn btn-secondary" onclick="resetCommandForm()">Temizle</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Kayıtlı Komutlar</div>
+          <div class="item-list" id="commands-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TIMERS -->
+    <section class="tab-pane" id="tab-timers">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="tmr_title">Akıllı Zamanlayıcılar (Timers)</h1>
+          <p data-i18n="tmr_sub">BotRix gibi belirli dakika aralıklarıyla sohbete otomatik duyuru mesajları gönderin.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">⏱️ Zamanlayıcı Ekle / Düzenle</div>
+          <input type="hidden" id="tmr-id" />
+          <div class="form-group">
+            <label>Zamanlayıcı Adı</label>
+            <input class="input" id="tmr-name" placeholder="Örn: Discord Hatırlatıcı" />
+          </div>
+          <div class="form-group">
+            <label>Gönderilecek Duyuru Mesajı</label>
+            <textarea class="input" id="tmr-message" rows="3" placeholder="📢 Topluluğumuza katılmak için !dc yazabilirsiniz!"></textarea>
+          </div>
+          <div class="grid-2" style="gap:12px;">
+            <div class="form-group">
+              <label>Tekrar Süresi (Dakika)</label>
+              <input class="input" type="number" id="tmr-interval" value="15" min="1" />
+            </div>
+            <div class="form-group">
+              <label>Minimum Sohbet Mesajı Şartı (Spam Koruması)</label>
+              <input class="input" type="number" id="tmr-minlines" value="3" min="0" />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveTimer()">Zamanlayıcıyı Kaydet</button>
+          <button class="btn btn-secondary" onclick="resetTimerForm()">Temizle</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Aktif Zamanlayıcılar</div>
+          <div class="item-list" id="timers-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MODERATION -->
+    <section class="tab-pane" id="tab-moderation">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="mod_title">Otomatik Moderasyon (AutoMod)</h1>
+          <p data-i18n="mod_sub">Yasaklı kelimeleri, izinsiz linkleri ve aşırı büyük harf (CAPS) kullanımını filtreleyin.</p>
+        </div>
+        <button class="btn btn-primary" onclick="saveModeration()">Moderasyon Ayarlarını Kaydet</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <label class="checkbox-row">
+            <input type="checkbox" id="mod-enabled" /> <strong>Otomatik Moderasyon Aktif</strong>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="mod-links" /> <strong>İzinsiz Linkleri Engelle (URL Koruması)</strong>
+          </label>
+
+          <div class="form-group" style="margin-top:14px;">
+            <label>İzin Verilen Domainler (Virgülle ayırın)</label>
+            <input class="input" id="mod-whitelist" placeholder="kick.com, twitch.tv, youtube.com" />
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Maksimum Büyük Harf (CAPS) Oranı (%)</label>
+              <input class="input" type="number" id="mod-caps" value="80" min="0" max="100" />
+            </div>
+            <div class="form-group">
+              <label>Maksimum Emote / Emoji Sayısı (0 = Sınırsız)</label>
+              <input class="input" type="number" id="mod-max-emotes" value="15" min="0" max="100" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Kural İhlalinde Yapılacak İşlem</label>
+              <select id="mod-action">
+                <option value="hide_overlay">Sadece OBS Ekranında (Overlay) Gizle</option>
+                <option value="warn_and_hide">OBS Ekranında Gizle + Sohbete Uyarı Yaz</option>
+                <option value="timeout_and_hide">Platformda Timeout (Sustur) + Gizle + Uyar</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Timeout Süresi (Saniye)</label>
+              <input class="input" type="number" id="mod-timeout-sec" value="60" min="5" max="86400" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Uyarı Mesajı Şablonu</label>
+            <input class="input" id="mod-warning" placeholder="@{user}, lütfen sohbet kurallarına uyalım!" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-group">
+            <label>Yasaklı Kelimeler Listesi (Her satıra bir kelime yazın)</label>
+            <textarea class="input" id="mod-badwords" rows="7" placeholder="yasaklikelime1&#10;reklamkelime2"></textarea>
+          </div>
+
+          <div class="card-title" style="margin-top:16px;">🧪 AutoMod Test Laboratuvarı</div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
+            Moderasyon filtrelerinizin çalışıp çalışmadığını test etmek için aşağıdaki butonlara tıklayın:
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <button class="btn btn-danger btn-sm" onclick="testAutoMod('badword')">
+              🚫 Yasaklı Kelime Testi
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="testAutoMod('link')">
+              🔗 İzinsiz Link Testi
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="testAutoMod('caps')">
+              📢 Aşırı CAPS (Büyük Harf) Testi
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="testAutoMod('emotes')">
+              😀 Emote Spam Testi
+            </button>
+            <button class="btn btn-primary btn-sm" onclick="testAutoMod('clean')">
+              ✅ Temiz Mesaj Testi
+            </button>
+          </div>
+          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">🛡️ Engellenen Mesaj Kayıtları (AutoMod Log):</label>
+          <div class="live-feed" id="automod-log-feed" style="height:130px; margin-top:6px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CHAT OVERLAY DESIGNER -->
+    <section class="tab-pane" id="tab-chat-overlay">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="co_title">OBS Chat Overlay Tasarımcısı</h1>
+          <p data-i18n="co_sub">Ayarları değiştirdiğinizde hem sağdaki canlı önizleme hem de OBS ekranınız anında güncellenir.</p>
+        </div>
+        <button class="btn btn-primary" onclick="saveChatOverlay()">Tasarımı Kaydet & OBS'e Uygula</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="grid-2" style="gap:12px;">
+            <div class="form-group">
+              <label>Tema Görünümü</label>
+              <select id="co-theme" onchange="saveChatOverlay()">
+                <option value="glass">Modern Cam (Glassmorphism)</option>
+                <option value="neon">Neon Çerçeveli (Cyber)</option>
+                <option value="minimal">Tam Şeffaf Minimal (Sadece Yazı)</option>
+                <option value="boxed">Koyu Kutu (Boxed)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Giriş Animasyonu</label>
+              <select id="co-anim" onchange="saveChatOverlay()">
+                <option value="slide-up">Aşağıdan Yukarı Kayma (Slide Up)</option>
+                <option value="slide-left">Soldan Kayma (Slide Left)</option>
+                <option value="pop">Pop-In</option>
+                <option value="fade">Yumuşak Belirme (Fade)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:12px;">
+            <div class="form-group">
+              <label>Yazı Tipi (Font)</label>
+              <select id="co-font" onchange="saveChatOverlay()">
+                <option value="Inter">Inter</option>
+                <option value="Poppins">Poppins</option>
+                <option value="Montserrat">Montserrat</option>
+                <option value="Rubik">Rubik</option>
+                <option value="Space Grotesk">Space Grotesk</option>
+                <option value="JetBrains Mono">JetBrains Mono</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Yazı Boyutu (px)</label>
+              <input class="input" type="number" id="co-fontsize" value="16" min="11" max="36" onchange="saveChatOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Kutu Genişliği (px, 0=Tam)</label>
+              <input class="input" type="number" id="co-maxwidth" value="460" min="0" max="1920" onchange="saveChatOverlay()" />
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:12px;">
+            <div class="form-group">
+              <label>Köşe Yuvarlaklığı (px)</label>
+              <input class="input" type="number" id="co-radius" value="10" min="0" max="40" onchange="saveChatOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Mesaj Aralığı (px)</label>
+              <input class="input" type="number" id="co-gap" value="8" min="0" max="32" onchange="saveChatOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Hizalama</label>
+              <select id="co-align" onchange="saveChatOverlay()">
+                <option value="left">Sola Yaslı</option>
+                <option value="right">Sağa Yaslı</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:12px;">
+            <div class="form-group">
+              <label>Arka Plan Rengi</label>
+              <input class="input" type="color" id="co-bgcolor" value="#0f1219" style="height:40px; padding:4px;" onchange="saveChatOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Arka Plan Opaklık (%)</label>
+              <input class="input" type="number" id="co-bgopacity" value="72" min="0" max="100" onchange="saveChatOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Yazı Rengi</label>
+              <input class="input" type="color" id="co-textcolor" value="#f4f6fb" style="height:40px; padding:4px;" onchange="saveChatOverlay()" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:12px;">
+            <div class="form-group">
+              <label>Mesaj Silinme Süresi (sn)</label>
+              <input class="input" type="number" id="co-fade" value="20" min="0" max="300" onchange="saveChatOverlay()" />
+              <small style="color:var(--text-muted); font-size:11px;">0 = Hiç silinmesin</small>
+            </div>
+            <div class="form-group">
+              <label>Maks. Mesaj Sayısı</label>
+              <input class="input" type="number" id="co-max" value="8" min="1" max="30" onchange="saveChatOverlay()" />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="co-platform-icon" onchange="saveChatOverlay()" /> Platform İkonunu Göster (Kick, Twitch, YT)
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="co-badges" onchange="saveChatOverlay()" /> Kullanıcı Rozetlerini Göster (MOD, SUB, VIP)
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="co-timestamps" onchange="saveChatOverlay()" /> Mesaj Saatini Göster
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="co-hide-bot" onchange="saveChatOverlay()" /> Bot Yanıtlarını OBS Ekranında Gizle
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="co-hide-cmds" onchange="saveChatOverlay()" /> "!" İle Başlayan Komut Mesajlarını Gizle
+          </label>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label>Özel CSS (İsteğe Bağlı)</label>
+            <textarea class="input" id="co-css" rows="3" placeholder=".chat-row { border-radius: 16px; }"></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+            <span>👁️ Canlı Önizleme (Şeffaf Dama Arka Planı)</span>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="sendSimMessage('kick', 'OrnekIzleyici', 'Yeni mesajlar böyle görünüyor ve süresi dolunca kayboluyor! 🚀')">
+                💬 Normal Mesaj
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="sendBroadcasterSim()">
+                👑 Yayıncı/Mod Mesajı
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="sendBurstTest()">
+                🚀 6'lı Akış Testi
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="clearOverlayChat()">
+                🗑️ Temizle
+              </button>
+            </div>
+          </div>
+          <div class="preview-frame-wrap">
+            <iframe id="chat-preview-iframe" src="/overlay/chat"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: ALERT OVERLAY DESIGNER -->
+    <section class="tab-pane" id="tab-alert-overlay">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="ao_title">OBS Bildirim (Alert) Tasarımcısı</h1>
+          <p data-i18n="ao_sub">Yeni takipçi, abone veya hediye geldiğinde ekranda belirecek sesli ve animasyonlu bildirimler.</p>
+        </div>
+        <button class="btn btn-primary" onclick="saveAlertOverlay()">Bildirim Ayarlarını Kaydet</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Tema</label>
+              <select id="ao-theme" onchange="saveAlertOverlay()">
+                <option value="glass">Glass (Cam)</option>
+                <option value="neon">Neon Parıltı</option>
+                <option value="boxed">Koyu Kutu (Boxed)</option>
+                <option value="minimal">Minimal (Şeffaf)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Giriş Animasyonu</label>
+              <select id="ao-anim" onchange="saveAlertOverlay()">
+                <option value="pop">Pop-In</option>
+                <option value="slide-up">Alttan Kayma</option>
+                <option value="slide-down">Üstten Kayma</option>
+                <option value="fade">Yumuşak Belirme</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Yazı Tipi</label>
+              <select id="ao-font" onchange="saveAlertOverlay()">
+                <option value="Inter">Inter</option>
+                <option value="Poppins">Poppins</option>
+                <option value="Montserrat">Montserrat</option>
+                <option value="Rubik">Rubik</option>
+                <option value="Space Grotesk">Space Grotesk</option>
+                <option value="JetBrains Mono">JetBrains Mono</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Yazı Boyutu (px)</label>
+              <input class="input" type="number" id="ao-fontsize" value="24" min="14" max="54" onchange="saveAlertOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Genişlik (px)</label>
+              <input class="input" type="number" id="ao-width" value="460" min="240" max="1200" onchange="saveAlertOverlay()" />
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Köşe Yuvarlaklığı (px)</label>
+              <input class="input" type="number" id="ao-radius" value="20" min="0" max="50" onchange="saveAlertOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Arka Plan Rengi</label>
+              <input class="input" type="color" id="ao-bgcolor" value="#0c0f16" style="height:40px; padding:4px;" onchange="saveAlertOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Opaklık (%)</label>
+              <input class="input" type="number" id="ao-bgopacity" value="88" min="0" max="100" onchange="saveAlertOverlay()" />
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Yazı Rengi</label>
+              <input class="input" type="color" id="ao-textcolor" value="#ffffff" style="height:40px; padding:4px;" onchange="saveAlertOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Vurgu Rengi</label>
+              <input class="input" type="color" id="ao-color" value="#53fc18" style="height:40px; padding:4px;" onchange="saveAlertOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Ekranda Kalma (sn)</label>
+              <input class="input" type="number" id="ao-duration" value="6" min="2" max="20" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Ses Efekti Paketi</label>
+              <select id="ao-sound-preset" onchange="saveAlertOverlay()">
+                <option value="chime">Chime (Modern Melodi)</option>
+                <option value="fanfare">Fanfare (Kutlama)</option>
+                <option value="retro">Retro (8-Bit Oyun)</option>
+                <option value="bell">Bell (Zil)</option>
+                <option value="custom">Özel Ses URL (.mp3 / .wav)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Özel Ses URL (Seçiliyse)</label>
+              <input class="input" id="ao-custom-sound" placeholder="https://.../ses.mp3" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Ses Seviyesi (%)</label>
+              <input class="input" type="number" id="ao-volume" value="70" min="0" max="100" />
+            </div>
+            <div class="form-group">
+              <label>Özel Görsel / GIF URL (İsteğe Bağlı)</label>
+              <input class="input" id="ao-custom-img" placeholder="https://.../alert.gif" />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="ao-sound" /> Bildirim Ses Efektini Çal
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="ao-show-icon" onchange="saveAlertOverlay()" /> Bildirim İkonunu Göster
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="ao-show-platform" onchange="saveAlertOverlay()" /> Platform Etiketini Göster (KICK / TWITCH)
+          </label>
+
+          <div class="form-group" style="margin-top:10px;">
+            <label>Takipçi Şablonu</label>
+            <input class="input" id="ao-tpl-follower" />
+          </div>
+          <div class="form-group">
+            <label>Abone Şablonu</label>
+            <input class="input" id="ao-tpl-sub" />
+          </div>
+          <div class="form-group">
+            <label>Hediye Abonelik Şablonu</label>
+            <input class="input" id="ao-tpl-gift" />
+          </div>
+          <div class="form-group">
+            <label>Baskın (Raid) Şablonu</label>
+            <input class="input" id="ao-tpl-raid" />
+          </div>
+          <div class="form-group">
+            <label>Özel CSS (İsteğe Bağlı)</label>
+            <textarea class="input" id="ao-css" rows="2" placeholder="#alert-box { letter-spacing: 1px; }"></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+            <span>🔔 Canlı Bildirim Önizlemesi</span>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="sendSimAlert('kick', 'follower', 'YeniTakipci', 1)">💚 Takip Test</button>
+              <button class="btn btn-secondary btn-sm" onclick="sendSimAlert('kick', 'subscriber', 'YeniAbone', 1)">⭐ Abone Test</button>
+              <button class="btn btn-secondary btn-sm" onclick="sendSimAlert('kick', 'gift', 'ComertDestekci', 5)">🎁 Hediye (5x) Test</button>
+              <button class="btn btn-secondary btn-sm" onclick="sendSimAlert('twitch', 'raid', 'DostYayinci', 150)">🚀 Raid (150) Test</button>
+              <button class="btn btn-secondary btn-sm" onclick="sendSimAlert('kick', 'tip', ' KralBagisci', 250)">💎 Bağış Test</button>
+            </div>
+          </div>
+          <div class="preview-frame-wrap">
+            <iframe id="alert-preview-iframe" src="/overlay/alerts"></iframe>
+          </div>
+        </div>
+      </div>
+
+      <!-- DONATION & MONETIZATION MEDIA / JUMPSCARE RULES -->
+      <div class="grid-2" style="margin-top:20px;">
+        <div class="card">
+          <div class="card-title">👻 Tutara Göre Video / GIF / Ses & Jumpscare Kuralı Ekle</div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+            Belirli bir bağış tutarında (ör. <strong>tam 66</strong> = Jumpscare, <strong>100+</strong> = Konfetili Video) veya hediye abonelikte otomatik video/GIF/ses patlatın.
+          </p>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Kural Adı</label>
+              <input class="input" id="mr-name" placeholder="Örn: 66 TL Jumpscare" />
+            </div>
+            <div class="form-group">
+              <label>Tetikleyici Olay</label>
+              <select id="mr-event">
+                <option value="tip">💰 Bağış / Bits / Super Chat (Tip)</option>
+                <option value="gift">🎁 Hediye Abonelik (Gift)</option>
+                <option value="subscriber">⭐ Abonelik (Sub)</option>
+                <option value="raid">🚀 Baskın (Raid)</option>
+                <option value="follower">💚 Takipçi (Follower)</option>
+                <option value="any">✨ Herhangi Biri</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Eşleşme Koşulu</label>
+              <select id="mr-mode">
+                <option value="exact">Tam Tutar (Örn: tam 66)</option>
+                <option value="min">Minimum Tutar (Örn: 100+)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tutar / Adet</label>
+              <input class="input" type="number" id="mr-amount" value="66" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Medya Türü</label>
+              <select id="mr-mediatype">
+                <option value="video">🎬 Video (.mp4 / .webm)</option>
+                <option value="image">🖼️ GIF / Resim</option>
+                <option value="audio_only">🔊 Sadece Ses</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Video veya GIF URL (ya da bilgisayarından yükle)</label>
+            <div style="display:flex; gap:8px;">
+              <input class="input" id="mr-mediaurl" placeholder="/media/... veya https://.../jumpscare.mp4" />
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer; white-space:nowrap; margin:0; display:flex; align-items:center;">
+                📁 Yükle
+                <input type="file" accept="video/mp4,video/webm,image/gif,image/png,image/jpeg,image/webp" style="display:none;" onchange="uploadLocalMedia(this, 'mr-mediaurl')" />
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Ek Ses Dosyası URL (GIF veya Sadece Ses için — .mp3 / .wav)</label>
+            <div style="display:flex; gap:8px;">
+              <input class="input" id="mr-soundurl" placeholder="/media/... veya https://.../scream.mp3" />
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer; white-space:nowrap; margin:0; display:flex; align-items:center;">
+                🔊 Yükle
+                <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" style="display:none;" onchange="uploadLocalMedia(this, 'mr-soundurl')" />
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Ses Seviyesi (%)</label>
+              <input class="input" type="number" id="mr-volume" value="90" min="0" max="100" />
+            </div>
+            <div class="form-group">
+              <label>Süre (Saniye)</label>
+              <input class="input" type="number" id="mr-duration" value="5" min="1" max="30" />
+            </div>
+            <div class="form-group">
+              <label>OBS Sahnesi (Ops.)</label>
+              <input class="input" id="mr-obs-scene" placeholder="Örn: Kamera" />
+            </div>
+          </div>
+
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px;">
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="mr-fullscreen" /> <strong>Tam Ekran (Jumpscare)</strong></label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="mr-shake" /> <strong>Ekran Sarsıntısı (Shake)</strong></label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="mr-hidetext" /> <strong>Yazıyı Gizle</strong></label>
+          </div>
+
+          <button class="btn btn-primary" onclick="saveMediaRule()">➕ Medya Kuralını Kaydet</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Kayıtlı Video / GIF / Jumpscare Kuralları</div>
+          <div class="item-list" id="media-rules-list" style="margin-bottom:16px;"></div>
+
+          <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:14px 0;" />
+
+          <div class="card-title">
+            <span>📁 Sunucudaki Medya Kütüphanesi (data/media)</span>
+            <button class="btn btn-secondary btn-sm" onclick="loadMediaLibrary()">🔄 Yenile</button>
+          </div>
+          <div class="live-feed" id="media-library-list" style="height:120px; margin-bottom:16px;"></div>
+
+          <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:14px 0;" />
+
+          <div class="card-title">💰 Harici Bağış Webhook'u (ByNoGame / Ko-fi / Özel Köprü)</div>
+          <label class="checkbox-row" style="margin-bottom:10px;">
+            <input type="checkbox" id="don-wh-enabled" /> <strong>Bağış Webhook Alıcısı Aktif</strong>
+          </label>
+          <div class="url-copy-row" style="margin-bottom:10px;">
+            <code id="donation-webhook-url"></code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('donation-webhook-url')">Kopyala</button>
+          </div>
+          <div class="grid-2" style="gap:8px; margin-bottom:10px;">
+            <input class="input" id="don-wh-secret" placeholder="Gizli Anahtar (x-webhook-secret)" />
+            <button class="btn btn-primary btn-sm" onclick="saveDonationWebhook()">Webhook Ayarını Kaydet</button>
+          </div>
+          <p style="font-size:11px; color:var(--text-muted);">
+            POST JSON örneği: <code>{"username":"Ahmet","amount":66,"message":"Korktun mu?"}</code> (Header: <code>x-webhook-secret</code>)
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: GOALS OVERLAY -->
+    <section class="tab-pane" id="tab-goals">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="goals_title">OBS Hedef Çubuğu (Goal Bar)</h1>
+          <p data-i18n="goals_sub">Takipçi, abone veya bağış hedeflerinizi OBS ekranında canlı ilerleyen şeffaf bar olarak gösterin.</p>
+        </div>
+        <button class="btn btn-primary" onclick="saveGoals()">Hedef Ayarlarını Kaydet</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+            <span>⚙️ Aktif Hedef & Görünüm</span>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="createNewGoal()">➕ Yeni Hedef</button>
+              <button class="btn btn-secondary btn-sm" onclick="copySelectedGoalUrl()">🔗 Bu Hedefin Linki</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteSelectedGoal()">🗑️ Sil</button>
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Ekranda Gösterilecek Hedef</label>
+              <select id="goal-active-select" onchange="loadSelectedGoalIntoForm()"></select>
+            </div>
+            <div class="form-group">
+              <label>Bar Teması</label>
+              <select id="goal-theme" onchange="saveGoals()">
+                <option value="glass">Glass (Cam)</option>
+                <option value="neon">Neon Parıltı</option>
+                <option value="boxed">Koyu Kutu (Boxed)</option>
+                <option value="minimal">Minimal (Şeffaf)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Yazı Tipi</label>
+              <select id="goal-font" onchange="saveGoals()">
+                <option value="Inter">Inter</option>
+                <option value="Poppins">Poppins</option>
+                <option value="Montserrat">Montserrat</option>
+                <option value="Rubik">Rubik</option>
+                <option value="Space Grotesk">Space Grotesk</option>
+                <option value="JetBrains Mono">JetBrains Mono</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Yazı Boyutu (px)</label>
+              <input class="input" type="number" id="goal-fontsize" value="16" min="11" max="36" onchange="saveGoals()" />
+            </div>
+            <div class="form-group">
+              <label>Bar Genişliği (px)</label>
+              <input class="input" type="number" id="goal-width" value="520" min="200" max="1400" onchange="saveGoals()" />
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Bar Yüksekliği (px)</label>
+              <input class="input" type="number" id="goal-barheight" value="18" min="6" max="60" onchange="saveGoals()" />
+            </div>
+            <div class="form-group">
+              <label>Köşe Yuvarlaklığı (px)</label>
+              <input class="input" type="number" id="goal-radius" value="16" min="0" max="40" onchange="saveGoals()" />
+            </div>
+            <div class="form-group">
+              <label>Opaklık (%)</label>
+              <input class="input" type="number" id="goal-bgopacity" value="80" min="0" max="100" onchange="saveGoals()" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Arka Plan Rengi</label>
+              <input class="input" type="color" id="goal-bgcolor" value="#0d1119" style="height:40px; padding:4px;" onchange="saveGoals()" />
+            </div>
+            <div class="form-group">
+              <label>Yazı Rengi</label>
+              <input class="input" type="color" id="goal-textcolor" value="#ffffff" style="height:40px; padding:4px;" onchange="saveGoals()" />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="goal-show-title" onchange="saveGoals()" /> Hedef başlığını göster
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="goal-show-count" onchange="saveGoals()" /> Sayı bilgisini göster (Örn: 42 / 100)
+          </label>
+          <label class="checkbox-row" style="margin-bottom:12px;">
+            <input type="checkbox" id="goal-show-pct" onchange="saveGoals()" /> Yüzde (%) bilgisini göster
+          </label>
+
+          <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:12px 0;" />
+
+          <div class="form-group">
+            <label>Hedef Başlığı</label>
+            <input class="input" id="goal-title" placeholder="Örn: Takipçi Hedefi" />
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Hedef Türü (Otomatik Artış İçin)</label>
+              <select id="goal-type">
+                <option value="follower">Takipçi (Follower)</option>
+                <option value="subscriber">Abone / Hediye (Sub)</option>
+                <option value="tip">Bağış / Destek (Tip)</option>
+                <option value="custom">Özel (Manuel)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Vurgu Rengi</label>
+              <input class="input" type="color" id="goal-color" value="#53fc18" style="height:40px; padding:4px;" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Mevcut Değer</label>
+              <input class="input" type="number" id="goal-current" value="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Hedef Değer</label>
+              <input class="input" type="number" id="goal-target" value="100" min="1" />
+            </div>
+          </div>
+
+          <label class="checkbox-row" style="margin-bottom:14px;">
+            <input type="checkbox" id="goal-auto-inc" /> Yeni takipçi/abone bildirimi gelince otomatik artır
+          </label>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="adjustActiveGoal(1)">+1 Artır</button>
+            <button class="btn btn-secondary btn-sm" onclick="adjustActiveGoal(5)">+5 Artır</button>
+            <button class="btn btn-secondary btn-sm" onclick="adjustActiveGoal(-1)">-1 Azalt</button>
+            <button class="btn btn-danger btn-sm" onclick="adjustActiveGoal(0, 0)">Sıfırla</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎯 Canlı Goal Bar Önizlemesi (/overlay/goals)</div>
+          <div class="preview-frame-wrap" style="height:220px;">
+            <iframe id="goal-preview-iframe" src="/overlay/goals"></iframe>
+          </div>
+          <div class="form-group" style="margin-top:12px;">
+            <label>Özel CSS (İsteğe Bağlı)</label>
+            <textarea class="input" id="goal-css" rows="2" placeholder="#goal-card { border-width: 2px; }"></textarea>
+          </div>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:10px;">
+            OBS Tarayıcı Kaynağı olarak seçtiğiniz genişliğe göre (ör. <strong>560x140</strong>) ekleyebilirsiniz.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 9: GIVEAWAY & LIVE POLL -->
+    <section class="tab-pane" id="tab-interactive">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="int_title">Canlı Çekiliş (Giveaway) & Sohbet Anketi (Poll)</h1>
+          <p data-i18n="int_sub">Sohbet etkileşimini artırmak için tek tıkla çekiliş başlatın veya OBS üzerinde canlı anket açın.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- GIVEAWAY -->
+        <div class="card">
+          <div class="card-title">
+            <span>🎁 Canlı Çekiliş (Giveaway)</span>
+            <span class="status-pill status-offline" id="gw-status-pill">Pasif</span>
+          </div>
+          <div class="form-group">
+            <label>Çekiliş Başlığı / Ödül</label>
+            <input class="input" id="gw-title" value="Özel Yayın Çekilişi" />
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Katılım Komutu (Anahtar Kelime)</label>
+              <input class="input" id="gw-keyword" value="!katil" />
+            </div>
+            <div class="form-group">
+              <label>Abone / VIP Şans Çarpanı</label>
+              <input class="input" type="number" id="gw-sub-mult" value="2" min="1" max="10" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="btn btn-primary btn-sm" onclick="startGiveaway()">▶️ Çekilişi Başlat</button>
+            <button class="btn btn-secondary btn-sm" onclick="stopGiveaway()">⏸️ Katılımı Kapat</button>
+            <button class="btn btn-primary btn-sm" onclick="drawGiveawayWinner()">🏆 Kazanan Çek</button>
+            <button class="btn btn-danger btn-sm" onclick="resetGiveaway()">🗑️ Sıfırla</button>
+            <button class="btn btn-secondary btn-sm" onclick="simulateGiveawayJoin()">🧪 Test Katılımcı Ekle</button>
+          </div>
+          <div style="font-size:13px; font-weight:700; margin-bottom:6px;">
+            Katılımcılar (<span id="gw-count">0</span>):
+          </div>
+          <div class="live-feed" id="gw-participants" style="height:120px; margin-bottom:12px;"></div>
+          <div style="font-size:13px; font-weight:700; margin-bottom:6px;">🏆 Kazananlar:</div>
+          <div class="live-feed" id="gw-winners" style="height:85px;"></div>
+        </div>
+
+        <!-- LIVE POLL -->
+        <div class="card">
+          <div class="card-title">
+            <span>📊 Canlı Sohbet Anketi (Poll)</span>
+            <span class="status-pill status-offline" id="poll-status-pill">Pasif</span>
+          </div>
+          <div class="form-group">
+            <label>Anket Sorusu</label>
+            <input class="input" id="poll-question" placeholder="Örn: Sıradaki oyun ne olsun?" />
+          </div>
+          <div class="form-group">
+            <label>Seçenekler (Her satıra 1 seçenek, maks 6)</label>
+            <textarea class="input" id="poll-options" rows="4" placeholder="Valorant&#10;CS2&#10;GTA V"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Süre (Saniye — 0 = Manuel Kapatma)</label>
+            <input class="input" type="number" id="poll-duration" value="120" min="0" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="btn btn-primary btn-sm" onclick="startPoll()">▶️ Anketi Başlat</button>
+            <button class="btn btn-secondary btn-sm" onclick="stopPoll()">⏹️ Oylamayı Bitir</button>
+            <button class="btn btn-danger btn-sm" onclick="resetPoll()">🗑️ Ekrandan Kaldır</button>
+            <button class="btn btn-secondary btn-sm" onclick="simulatePollVote()">🧪 Test Oyu Gönder</button>
+          </div>
+          <div class="preview-frame-wrap" style="height:230px;">
+            <iframe id="poll-preview-iframe" src="/overlay/poll"></iframe>
+          </div>
+
+          <details style="margin-top:14px; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px;">
+            <summary style="cursor:pointer; font-weight:700; font-size:13px;">🎨 Anket Overlay Görünüm & Boyut Ayarları</summary>
+            <div class="grid-3" style="gap:8px; margin-top:10px;">
+              <div class="form-group">
+                <label>Tema</label>
+                <select id="poll-theme" onchange="savePollOverlay()">
+                  <option value="glass">Glass</option>
+                  <option value="neon">Neon</option>
+                  <option value="boxed">Boxed</option>
+                  <option value="minimal">Minimal</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Font</label>
+                <select id="poll-font" onchange="savePollOverlay()">
+                  <option value="Inter">Inter</option>
+                  <option value="Poppins">Poppins</option>
+                  <option value="Montserrat">Montserrat</option>
+                  <option value="Rubik">Rubik</option>
+                  <option value="Space Grotesk">Space Grotesk</option>
+                  <option value="JetBrains Mono">JetBrains Mono</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Genişlik (px)</label>
+                <input class="input" type="number" id="poll-width" value="460" min="240" max="1200" onchange="savePollOverlay()" />
+              </div>
+            </div>
+            <div class="grid-3" style="gap:8px;">
+              <div class="form-group">
+                <label>Yazı Boyutu (px)</label>
+                <input class="input" type="number" id="poll-fontsize" value="15" min="11" max="32" onchange="savePollOverlay()" />
+              </div>
+              <div class="form-group">
+                <label>Köşe (px)</label>
+                <input class="input" type="number" id="poll-radius" value="18" min="0" max="40" onchange="savePollOverlay()" />
+              </div>
+              <div class="form-group">
+                <label>Opaklık (%)</label>
+                <input class="input" type="number" id="poll-bgopacity" value="86" min="0" max="100" onchange="savePollOverlay()" />
+              </div>
+            </div>
+            <div class="grid-3" style="gap:8px;">
+              <div class="form-group">
+                <label>Vurgu Rengi</label>
+                <input class="input" type="color" id="poll-accent" value="#53fc18" style="height:36px; padding:3px;" onchange="savePollOverlay()" />
+              </div>
+              <div class="form-group">
+                <label>Arka Plan</label>
+                <input class="input" type="color" id="poll-bgcolor" value="#0d1119" style="height:36px; padding:3px;" onchange="savePollOverlay()" />
+              </div>
+              <div class="form-group">
+                <label>Yazı Rengi</label>
+                <input class="input" type="color" id="poll-textcolor" value="#ffffff" style="height:36px; padding:3px;" onchange="savePollOverlay()" />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="poll-show-pct" onchange="savePollOverlay()" /> Yüzde (%) göster
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="poll-show-votes" onchange="savePollOverlay()" /> Oy sayısını göster
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="poll-show-hint" onchange="savePollOverlay()" /> Alt bilgiyi (!1, !2) göster
+            </label>
+            <div class="form-group" style="margin-top:8px;">
+              <label>Özel CSS</label>
+              <textarea class="input" id="poll-css" rows="2" placeholder="#poll-card { ... }"></textarea>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="savePollOverlay()">Anket Tasarımını Kaydet</button>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 10: LOYALTY POINTS & LIVE COUNTERS -->
+    <section class="tab-pane" id="tab-loyalty-counters">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="lc_title">Sadakat Puanı & Canlı Sayaçlar</h1>
+          <p data-i18n="lc_sub">İzleyicilere sohbet puanı (!puan, !top, !kumar, !hediye) kazandırın ve !olum / !win gibi canlı sayaçları yönetin.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- LOYALTY -->
+        <div class="card">
+          <div class="card-title">🪙 Sadakat Puanı & Liderlik Tablosu</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="loy-enabled" /> <strong>Sadakat Puanı Sistemi Aktif</strong>
+          </label>
+          <label class="checkbox-row" style="margin-bottom:12px;">
+            <input type="checkbox" id="loy-gamble" /> <strong>Mini Oyunlar Aktif (!kumar / !gamble)</strong>
+          </label>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Puan Birimi Adı</label>
+              <input class="input" id="loy-currency" value="RixPuan" />
+            </div>
+            <div class="form-group">
+              <label>Mesaj Başı Puan</label>
+              <input class="input" type="number" id="loy-ppm" value="10" min="1" />
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Cooldown (sn)</label>
+              <input class="input" type="number" id="loy-cd" value="30" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Abone Çarpanı</label>
+              <input class="input" type="number" id="loy-submult" value="2" min="1" max="10" />
+            </div>
+            <div class="form-group">
+              <label>Maks. Bahis</label>
+              <input class="input" type="number" id="loy-maxbet" value="5000" min="10" />
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="btn btn-primary btn-sm" onclick="saveLoyaltyConfig()">Puan Ayarlarını Kaydet</button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('kick', 'SadikIzleyici', '!puan')">🧪 !puan Test</button>
+            <button class="btn btn-secondary btn-sm" onclick="sendSimMessage('kick', 'SadikIzleyici', '!kumar 10')">🎰 !kumar Test</button>
+            <button class="btn btn-danger btn-sm" onclick="resetLoyalty()">🗑️ Sıfırla</button>
+          </div>
+
+          <div class="grid-3" style="gap:8px; margin-bottom:12px;">
+            <input class="input" id="loy-adj-user" placeholder="Kullanıcı adı" />
+            <input class="input" type="number" id="loy-adj-delta" placeholder="+100 veya -50" />
+            <button class="btn btn-secondary btn-sm" onclick="adjustLoyaltyUser()">Puan Ekle/Çıkar</button>
+          </div>
+
+          <div style="font-size:13px; font-weight:700; margin-bottom:6px;">🏆 Liderlik Tablosu:</div>
+          <div class="live-feed" id="loyalty-leaderboard" style="height:165px;"></div>
+        </div>
+
+        <!-- LIVE COUNTERS -->
+        <div class="card">
+          <div class="card-title">🔢 Canlı Sayaçlar (!olum, !win vb.)</div>
+          <div class="grid-3" style="gap:8px; margin-bottom:10px;">
+            <input class="input" id="cnt-new-name" placeholder="Sayaç adı (Ölüm)" />
+            <input class="input" id="cnt-new-cmd" placeholder="Komut (!olum)" />
+            <button class="btn btn-primary btn-sm" onclick="createCounter()">➕ Sayaç Ekle</button>
+          </div>
+
+          <div class="item-list" id="counters-list" style="margin-bottom:14px;"></div>
+
+          <div class="card-title" style="margin-top:8px;">👁️ Canlı Sayaç Önizlemesi (/overlay/counters)</div>
+          <div class="grid-3" style="gap:8px; margin-bottom:10px;">
+            <div class="form-group">
+              <label>Aktif Sayaç</label>
+              <select id="cnt-active-select" onchange="saveCounterOverlay()"></select>
+            </div>
+            <div class="form-group">
+              <label>Tema</label>
+              <select id="cnt-theme" onchange="saveCounterOverlay()">
+                <option value="glass">Glass</option>
+                <option value="neon">Neon</option>
+                <option value="boxed">Boxed</option>
+                <option value="minimal">Minimal</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Yazı Boyutu (px)</label>
+              <input class="input" type="number" id="cnt-fontsize" value="22" min="12" max="54" onchange="saveCounterOverlay()" />
+            </div>
+          </div>
+
+          <div class="preview-frame-wrap" style="height:140px;">
+            <iframe id="counter-preview-iframe" src="/overlay/counters"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 11: POINT REWARDS & SONG REQUEST MUSIC -->
+    <section class="tab-pane" id="tab-rewards-music">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="rm_title">Puan Ödül Mağazası & Şarkı İsteği (!sr)</h1>
+          <p data-i18n="rm_sub">İzleyiciler puanlarıyla özel GIF/ses ödülleri (!odul) kullanabilir veya YouTube şarkı sırası (!sr) oluşturabilir.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- POINT REWARDS -->
+        <div class="card">
+          <div class="card-title">🎬 Puan Ödül Mağazası (!odul & !oduller)</div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Ödül Adı</label>
+              <input class="input" id="rew-name" placeholder="Örn: Jumpscare / Alkış" />
+            </div>
+            <div class="form-group">
+              <label>Komut (!odul ...)</label>
+              <input class="input" id="rew-cmd" placeholder="alkis" />
+            </div>
+          </div>
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Puan Bedeli</label>
+              <input class="input" type="number" id="rew-cost" value="50" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Süre (sn)</label>
+              <input class="input" type="number" id="rew-dur" value="5" min="2" max="20" />
+            </div>
+            <div class="form-group">
+              <label>OBS Sahnesi (Ops.)</label>
+              <input class="input" id="rew-scene" placeholder="Örn: Kamera" />
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Görsel / GIF URL (Ops.)</label>
+              <input class="input" id="rew-img" placeholder="https://.../meme.gif" />
+            </div>
+            <div class="form-group">
+              <label>Ses Efekti URL (.mp3/.wav)</label>
+              <input class="input" id="rew-snd" placeholder="https://.../efekt.mp3" />
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" style="margin-bottom:14px;" onclick="createReward()">➕ Ödül Ekle</button>
+          <div class="item-list" id="rewards-list"></div>
+        </div>
+
+        <!-- SONG REQUEST MUSIC -->
+        <div class="card">
+          <div class="card-title">🎵 Şarkı İsteği (!sr) & Oynatıcı</div>
+          <label class="checkbox-row" style="margin-bottom:10px;">
+            <input type="checkbox" id="mus-enabled" onchange="saveMusicConfig()" /> <strong>Şarkı İsteği (!sr) Aktif</strong>
+          </label>
+          <div class="grid-3" style="gap:8px; margin-bottom:10px;">
+            <input class="input" id="mus-add-url" placeholder="YouTube linki veya ID" style="grid-column: span 2;" />
+            <button class="btn btn-primary btn-sm" onclick="addMusicTrack()">➕ Sıraya Ekle</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <button class="btn btn-secondary btn-sm" onclick="skipMusicTrack()">⏭️ Sıradakine Geç</button>
+            <button class="btn btn-danger btn-sm" onclick="clearMusicQueue()">🗑️ Sırayı Temizle</button>
+          </div>
+          <div id="music-player-wrap" style="margin-bottom:12px; display:none;">
+            <iframe id="music-yt-embed" width="100%" height="180" style="border-radius:10px; border:1px solid rgba(255,255,255,0.1);" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+          </div>
+          <div class="live-feed" id="music-queue-list" style="height:120px; margin-bottom:12px;"></div>
+          <div class="preview-frame-wrap" style="height:120px;">
+            <iframe id="music-preview-iframe" src="/overlay/music"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 12: ACTIVITY FEED, LABELS & OBS WEBSOCKET -->
+    <section class="tab-pane" id="tab-activity-obs">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="ao2_title">Etkinlik Geçmişi, Yayın Etiketleri & OBS WebSocket v5</h1>
+          <p data-i18n="ao2_sub">Canlı etkinlik akışını takip edin, OBS etiket barını tasarlayın ve OBS Studio sahnelerinizi doğrudan yönetin.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- ACTIVITY & LABELS -->
+        <div class="card">
+          <div class="card-title">
+            <span>📈 Canlı Etkinlik Geçmişi (Activity Feed)</span>
+            <button class="btn btn-danger btn-sm" onclick="clearActivityFeed()">🗑️ Temizle</button>
+          </div>
+          <div class="live-feed" id="activity-feed-list" style="height:160px; margin-bottom:16px;"></div>
+
+          <div class="card-title">🏷️ OBS Yayın Etiketleri (/overlay/labels)</div>
+          <div class="grid-3" style="gap:8px;">
+            <div class="form-group">
+              <label>Tema</label>
+              <select id="lbl-theme" onchange="saveLabelsOverlay()">
+                <option value="glass">Glass</option>
+                <option value="neon">Neon</option>
+                <option value="boxed">Boxed</option>
+                <option value="minimal">Minimal</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Yazı Boyutu (px)</label>
+              <input class="input" type="number" id="lbl-fontsize" value="14" min="10" max="32" onchange="saveLabelsOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Vurgu Rengi</label>
+              <input class="input" type="color" id="lbl-accent" value="#53fc18" style="height:38px; padding:3px;" onchange="saveLabelsOverlay()" />
+            </div>
+          </div>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="lbl-show-fol" onchange="saveLabelsOverlay()" /> Son Takipçi</label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="lbl-show-sub" onchange="saveLabelsOverlay()" /> Son Abone</label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="lbl-show-tip" onchange="saveLabelsOverlay()" /> En Yüksek Destek</label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="lbl-show-raid" onchange="saveLabelsOverlay()" /> Son Raid</label>
+          </div>
+          <div class="preview-frame-wrap" style="height:90px;">
+            <iframe id="labels-preview-iframe" src="/overlay/labels"></iframe>
+          </div>
+        </div>
+
+        <!-- OBS WEBSOCKET v5 -->
+        <div class="card">
+          <div class="card-title">
+            <span>🎛️ OBS Studio WebSocket v5 Kontrolü</span>
+            <span class="status-pill status-offline" id="obs-status-pill">Bağlı Değil</span>
+          </div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+            OBS Studio → <strong>Araçlar (Tools) → WebSocket Sunucu Ayarları</strong> kısmından sunucuyu etkinleştirip bilgilerinizi buraya girin. Moderatörler <code>!sahne &lt;ad&gt;</code> ile sahne değiştirebilir.
+          </p>
+          <label class="checkbox-row" style="margin-bottom:12px;">
+            <input type="checkbox" id="obs-enabled" /> <strong>OBS WebSocket Bağlantısı Aktif</strong>
+          </label>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>OBS Host / IP</label>
+              <input class="input" id="obs-host" value="127.0.0.1" />
+            </div>
+            <div class="form-group">
+              <label>Port (Varsayılan: 4455)</label>
+              <input class="input" type="number" id="obs-port" value="4455" />
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>WebSocket Şifresi</label>
+              <input class="input" type="password" id="obs-pass" placeholder="OBS WebSocket şifresi" />
+            </div>
+            <div class="form-group">
+              <label>Sahne Değiştirme Komutu</label>
+              <input class="input" id="obs-scene-cmd" value="!sahne" />
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" style="margin-bottom:14px;" onclick="saveObsConfig()">💾 Kaydet & OBS'e Bağlan</button>
+          <div id="obs-error-msg" style="font-size:12px; color:#f87171; margin-bottom:10px;"></div>
+          <div style="font-size:13px; font-weight:700; margin-bottom:8px;">🎬 OBS Sahneleri (Tek Tıkla Geçiş):</div>
+          <div id="obs-scenes-list" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 13: SUBATHON, WHEEL, DISCORD & VIEWERS -->
+    <section class="tab-pane" id="tab-extras">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="ex_title">Subathon Sayacı, Çarkıfelek, Discord Duyurusu & İzleyici Sayacı</h1>
+          <p data-i18n="ex_sub">BotRix'in tüm ekstra yayın araçları: otomatik uzayan Subathon sayacı, canlı çark, Discord yayın bildirimi ve toplam izleyici barı.</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px;">
+        <!-- SUBATHON TIMER -->
+        <div class="card">
+          <div class="card-title">⏳ Subathon / Geri Sayım Sayacı (/overlay/timer)</div>
+          <label class="checkbox-row" style="margin-bottom:10px;">
+            <input type="checkbox" id="sub-enabled" /> <strong>Abone / Bağış Gelince Süreyi Otomatik Uzat</strong>
+          </label>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Sayaç Başlığı</label>
+              <input class="input" id="sub-title" value="SUBATHON SAYACI" />
+            </div>
+            <div class="form-group">
+              <label>Tema</label>
+              <select id="sub-theme">
+                <option value="glass">Glass</option>
+                <option value="neon">Neon</option>
+                <option value="boxed">Boxed</option>
+                <option value="minimal">Minimal</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3" style="gap:8px;">
+            <div class="form-group">
+              <label>Abone Başı (+sn)</label>
+              <input class="input" type="number" id="sub-per-sub" value="180" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Hediye Sub (+sn)</label>
+              <input class="input" type="number" id="sub-per-gift" value="180" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Bağış Başı (+sn)</label>
+              <input class="input" type="number" id="sub-per-tip" value="60" min="0" />
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+            <button class="btn btn-primary btn-sm" onclick="controlSubathon('start')">▶️ Başlat</button>
+            <button class="btn btn-secondary btn-sm" onclick="controlSubathon('pause')">⏸️ Duraklat</button>
+            <button class="btn btn-secondary btn-sm" onclick="addSubathonTime(300)">+5 dk</button>
+            <button class="btn btn-secondary btn-sm" onclick="addSubathonTime(60)">+1 dk</button>
+            <button class="btn btn-danger btn-sm" onclick="resetSubathon()">🔄 1 Saate Sıfırla</button>
+            <button class="btn btn-primary btn-sm" onclick="saveSubathonConfig()">💾 Kaydet</button>
+          </div>
+          <div class="preview-frame-wrap" style="height:125px;">
+            <iframe id="timer-preview-iframe" src="/overlay/timer"></iframe>
+          </div>
+        </div>
+
+        <!-- WHEEL OF FORTUNE -->
+        <div class="card">
+          <div class="card-title">🎡 Çarkıfelek — Wheel of Fortune (/overlay/wheel)</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="whl-enabled" /> <strong>Çarkıfelek Aktif (!cark komutu & otomatik tetik)</strong>
+          </label>
+          <label class="checkbox-row" style="margin-bottom:10px;">
+            <input type="checkbox" id="whl-on-sub" /> <strong>Yeni Abone/Hediye Gelince Otomatik Çevir</strong>
+          </label>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Min. Bağışla Otomatik Çevir (0 = Kapalı)</label>
+              <input class="input" type="number" id="whl-min-tip" value="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Dönme Süresi (sn)</label>
+              <input class="input" type="number" id="whl-dur" value="5" min="2" max="15" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Çark Dilimleri (Her satıra 1 ödül/görev)</label>
+            <textarea class="input" id="whl-segments" rows="4"></textarea>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <button class="btn btn-primary btn-sm" onclick="spinWheelNow()">🎡 Çarkı Şimdi Çevir!</button>
+            <button class="btn btn-secondary btn-sm" onclick="saveWheelConfig()">💾 Dilimleri Kaydet</button>
+          </div>
+          <div class="preview-frame-wrap" style="height:260px;">
+            <iframe id="wheel-preview-iframe" src="/overlay/wheel"></iframe>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- DISCORD LIVE WEBHOOK -->
+        <div class="card">
+          <div class="card-title">📢 Discord "Yayın Başladı" Webhook Duyurusu</div>
+          <label class="checkbox-row" style="margin-bottom:10px;">
+            <input type="checkbox" id="dc-enabled" /> <strong>Discord Duyuru Sistemi Aktif</strong>
+          </label>
+          <div class="form-group">
+            <label>Discord Kanal Webhook URL</label>
+            <input class="input" type="password" id="dc-url" placeholder="https://discord.com/api/webhooks/..." />
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Yayın Başlığı</label>
+              <input class="input" id="dc-title" placeholder="Harika bir yayın başlıyor!" />
+            </div>
+            <div class="form-group">
+              <label>Yayın Linki</label>
+              <input class="input" id="dc-stream-url" placeholder="https://kick.com/kanal_adiniz" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Duyuru Mesajı</label>
+            <input class="input" id="dc-msg" value="@everyone 🔴 CANLI YAYIN BAŞLADI! Hemen aramıza katıl!" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="saveDiscordConfig()">💾 Ayarları Kaydet</button>
+            <button class="btn btn-secondary btn-sm" onclick="sendDiscordAnnounce()">📢 Şimdi Yayın Duyurusu Gönder</button>
+          </div>
+        </div>
+
+        <!-- TOTAL VIEWER COUNT -->
+        <div class="card">
+          <div class="card-title">👁️ Toplam İzleyici Sayacı (/overlay/viewers)</div>
+          <div class="grid-3" style="gap:8px;">
+            <div class="form-group">
+              <label>Tema</label>
+              <select id="vw-theme" onchange="saveViewerOverlay()">
+                <option value="glass">Glass</option>
+                <option value="neon">Neon</option>
+                <option value="boxed">Boxed</option>
+                <option value="minimal">Minimal</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Yazı Boyutu (px)</label>
+              <input class="input" type="number" id="vw-fontsize" value="16" min="11" max="36" onchange="saveViewerOverlay()" />
+            </div>
+            <div class="form-group">
+              <label>Vurgu Rengi</label>
+              <input class="input" type="color" id="vw-accent" value="#53fc18" style="height:38px; padding:3px;" onchange="saveViewerOverlay()" />
+            </div>
+          </div>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px;">
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="vw-show-total" onchange="saveViewerOverlay()" /> Toplam Göster</label>
+            <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="vw-show-break" onchange="saveViewerOverlay()" /> Platform Ayrımı (Kick/Twitch/YT)</label>
+          </div>
+          <button class="btn btn-secondary btn-sm" style="margin-bottom:12px;" onclick="testViewerCounts()">🧪 Test İzleyici Sayısı Gönder (120 / 85 / 45)</button>
+          <div class="preview-frame-wrap" style="height:95px;">
+            <iframe id="viewers-preview-iframe" src="/overlay/viewers"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 14: TTS, SECURITY & BACKUP -->
+    <section class="tab-pane" id="tab-tts-security">
+      <div class="page-header">
+        <div class="page-title">
+          <h1 data-i18n="ts_title">Sesli Okuma (TTS), Sunucu Güvenliği & Yedekleme</h1>
+          <p data-i18n="ts_sub">Yerel Web Speech API ile ücretsiz sesli okuma, panel şifre koruması ve tek tıkla yedekleme.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- TTS -->
+        <div class="card">
+          <div class="card-title">🔊 Sesli Okuma (Yerel TTS — OBS Alert Overlay Üzerinden)</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="tts-enabled" /> <strong>Sohbet TTS Komutu Aktif (!tts)</strong>
+          </label>
+          <label class="checkbox-row" style="margin-bottom:14px;">
+            <input type="checkbox" id="tts-read-alerts" /> <strong>Takip / Abone Bildirimlerini Sesli Oku</strong>
+          </label>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Komut Tetikleyicisi</label>
+              <input class="input" id="tts-trigger" value="!tts" />
+            </div>
+            <div class="form-group">
+              <label>Minimum Yetki</label>
+              <select id="tts-role">
+                <option value="everyone">Herkes</option>
+                <option value="subscriber">Abone (Subscriber)</option>
+                <option value="vip">VIP</option>
+                <option value="moderator">Moderatör</option>
+                <option value="broadcaster">Sadece Yayıncı</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="gap:10px;">
+            <div class="form-group">
+              <label>Dil</label>
+              <select id="tts-lang">
+                <option value="tr-TR">Türkçe (tr-TR)</option>
+                <option value="en-US">English (en-US)</option>
+                <option value="de-DE">Deutsch (de-DE)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Hız (0.5 - 2.0)</label>
+              <input class="input" type="number" id="tts-rate" value="1.0" min="0.5" max="2.0" step="0.1" />
+            </div>
+            <div class="form-group">
+              <label>Ses Seviyesi (%)</label>
+              <input class="input" type="number" id="tts-volume" value="85" min="0" max="100" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>Bekleme Süresi (Cooldown sn)</label>
+              <input class="input" type="number" id="tts-cooldown" value="15" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Maksimum Karakter</label>
+              <input class="input" type="number" id="tts-maxlen" value="200" min="20" max="500" />
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="saveTts()">TTS Ayarlarını Kaydet</button>
+            <button class="btn btn-secondary" onclick="testTts()">🔊 Test Sesi Çal</button>
+          </div>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:10px;">
+            Not: TTS sesleri <code>/overlay/alerts</code> OBS tarayıcı kaynağı üzerinden yerel olarak oynatılır; ekstra API ücreti yoktur.
+          </p>
+        </div>
+
+        <!-- SECURITY & BACKUP -->
+        <div class="card">
+          <div class="card-title">🔒 Kişisel Sunucu Güvenliği (Panel PIN / Şifre)</div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+            OpenRix'i VPS veya yerel ağda dışarıya açtığınızda yönetim panelini şifreleyin. OBS Overlay URL'leri ve Kick Webhook bu kilitten etkilenmez.
+          </p>
+          <label class="checkbox-row" style="margin-bottom:12px;">
+            <input type="checkbox" id="sec-enabled" /> <strong>Panel Giriş Kilidi Aktif</strong>
+          </label>
+          <div class="form-group">
+            <label>Yeni Şifre veya PIN (En az 4 karakter)</label>
+            <input class="input" type="password" id="sec-password" placeholder="Değiştirmek istemiyorsanız boş bırakın" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px;">
+            <button class="btn btn-primary" onclick="saveSecurity()">Güvenlik Ayarını Kaydet</button>
+            <button class="btn btn-secondary" onclick="logoutPanel()">🚪 Oturumu Kapat</button>
+          </div>
+
+          <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:16px 0;" />
+
+          <div class="card-title">💾 Yedekleme & Geri Yükleme (Backup / Restore)</div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+            Tüm komutlarınızı, zamanlayıcılarınızı, overlay tasarımlarınızı ve ayarlarınızı tek tıkla JSON olarak yedekleyin veya başka bir sunucuya taşıyın.
+          </p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <a class="btn btn-primary" href="/api/backup" download>⬇️ Yedeği İndir (JSON)</a>
+            <label class="btn btn-secondary" style="cursor:pointer; margin:0;">
+              ⬆️ Yedekten Geri Yükle
+              <input type="file" id="restore-file-input" accept="application/json,.json" style="display:none;" onchange="restoreBackupFile(this)" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 60-SECOND FIRST-TIME SETUP WIZARD MODAL -->
+  <div class="modal-backdrop" id="setup-wizard-modal">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <h2 style="font-size:19px; font-weight:800;">🧭 OpenRix 60 Saniyelik Hızlı Kurulum Sihirbazı</h2>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">3 kolay adımda yayın botunu ve 10 OBS ekranını hazır hale getir.</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="closeSetupWizard()">✕ Kapat</button>
+      </div>
+
+      <div class="step-box" style="margin-bottom:12px;">
+        <h4>1️⃣ Adım: Kanal Adını Yaz (Kick veya Twitch)</h4>
+        <div class="grid-2" style="gap:8px; margin-top:8px;">
+          <input class="input" id="wiz-kick-ch" placeholder="Kick kanal adın (Örn: elraenn)" />
+          <input class="input" id="wiz-twitch-ch" placeholder="Twitch kanal adın (İsteğe bağlı)" />
+        </div>
+        <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="wizardSaveChannels()">Kanalları Kaydet</button>
+      </div>
+
+      <div class="step-box" style="margin-bottom:12px;">
+        <h4>2️⃣ Adım: Tek Tıkla Hazır Tasarım Paketi Seç</h4>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="applyThemePreset('kick_neon')">💚 Kick Neon</button>
+          <button class="btn btn-secondary btn-sm" onclick="applyThemePreset('twitch_cyber')">💜 Twitch Cyber</button>
+          <button class="btn btn-secondary btn-sm" onclick="applyThemePreset('youtube_clean')">❤️ YouTube Clean</button>
+          <button class="btn btn-secondary btn-sm" onclick="applyThemePreset('modern_glass')">🧊 Modern Cam</button>
+          <button class="btn btn-secondary btn-sm" onclick="applyThemePreset('pastel_pink')">🌸 Pastel Pembe</button>
+        </div>
+      </div>
+
+      <div class="step-box">
+        <h4>3️⃣ Adım: OBS Studio'ya Tek Tıkla Aktar & Canlı Kumandayı Aç</h4>
+        <p style="font-size:12px; color:var(--text-muted); margin:6px 0 10px;">
+          Aşağıdaki JSON dosyasını indirip OBS Studio → <strong>Sahne Koleksiyonu → İçe Aktar</strong> diyerek 10 overlay'in tamamını doğru boyutlarıyla tek seferde ekleyebilirsin!
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a class="btn btn-primary btn-sm" href="/api/obs/export-collection" download>🎥 OBS Sahne Koleksiyonu İndir (.json)</a>
+          <a class="btn btn-secondary btn-sm" href="/dock" target="_blank">📱 Canlı Yayın Kumandasını Aç (/dock)</a>
+          <button class="btn btn-secondary btn-sm" onclick="closeSetupWizard()">✅ Kurulumu Bitir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL AUTH LOCK MODAL -->
+  <div class="modal-backdrop" id="auth-lock-modal" style="z-index:9999; background:rgba(8,10,16,0.94);">
+    <div class="modal-box" style="max-width:400px; text-align:center;">
+      <h2 style="font-size:20px; font-weight:800; margin-bottom:6px;">🔒 OpenRix Panel Kilidi</h2>
+      <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">
+        Bu kişisel OpenRix sunucusu şifre ile korunmaktadır.
+      </p>
+      <div class="form-group">
+        <input class="input" type="password" id="auth-login-password" placeholder="Panel Şifresi / PIN" onkeydown="if(event.key==='Enter') submitPanelLogin()" />
+      </div>
+      <div id="auth-login-error" style="color:#f87171; font-size:12px; margin-bottom:10px; min-height:16px;"></div>
+      <button class="btn btn-primary" style="width:100%;" onclick="submitPanelLogin()">Giriş Yap</button>
+    </div>
+  </div>
+
+  <!-- OFFICIAL OAUTH 2.0 DEVELOPER PORTAL GUIDE MODAL -->
+  <div class="modal-backdrop" id="token-wizard-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h2 style="font-size:19px; font-weight:800;">📘 %100 TOS Uyumlu Resmi Developer API & OAuth 2.0 Rehberi</h2>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+            F12 veya çerez (cookie) kopyalama gibi riskli yöntemler yerine platformların resmi geliştirici panellerini (OAuth 2.0) kullanın.
+          </p>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="closeTokenWizard()">✕ Kapat</button>
+      </div>
+
+      <!-- KICK OFFICIAL DEVELOPER PORTAL -->
+      <div class="step-box" style="border-color: rgba(83, 252, 24, 0.35);">
+        <h4>💚 1. Kick Resmi Developer Portalı (Kick Public API v1 & OAuth 2.1 PKCE)</h4>
+        <ol>
+          <li>Kick hesabınızla <code>https://kick.com/settings/developer</code> (Geliştirici Ayarları) sayfasına girin ve <strong>"Create Application (Uygulama Oluştur)"</strong> butonuna tıklayın.</li>
+          <li><strong>Redirect URI (Yönlendirme Adresi)</strong> kısmına aşağıdaki resmi OpenRix Callback adresinizi yapıştırın:</li>
+        </ol>
+        <div class="url-copy-row" style="margin-top:8px; margin-bottom:8px;">
+          <code id="kick-oauth-callback-url"></code>
+          <button class="btn btn-secondary btn-sm" onclick="copyText('kick-oauth-callback-url')">Kopyala</button>
+        </div>
+        <ol start="3">
+          <li>İzinler (Scopes) kısmından <code>user:read</code>, <code>channel:read</code>, <code>chat:write</code> ve <code>events:subscribe</code> kutucuklarını işaretleyin.</li>
+          <li>Oluşan <strong>Client ID</strong> ve <strong>Client Secret</strong> bilgilerini OpenRix'teki Kick kartına yapıştırıp <strong>"🔗 Kick ile Resmi Giriş Yap (OAuth 2.1)"</strong> butonuna tıklayın.</li>
+          <li><em>(İsteğe Bağlı Webhook):</em> Kick Developer sayfasında Webhook URL sorulursa <code><span id="kick-webhook-url"></span></code> adresini girebilirsiniz.</li>
+        </ol>
+      </div>
+
+      <!-- TWITCH OFFICIAL DEVELOPER CONSOLE -->
+      <div class="step-box" style="border-color: rgba(145, 70, 255, 0.35);">
+        <h4 style="color:#b388ff;">💜 2. Twitch Resmi Developer Console (OAuth 2.0)</h4>
+        <ol>
+          <li><code>https://dev.twitch.tv/console/apps</code> adresine girip <strong>"Register Your Application"</strong> butonuna tıklayın.</li>
+          <li><strong>OAuth Redirect URLs</strong> alanına aşağıdaki adresi yapıştırın:</li>
+        </ol>
+        <div class="url-copy-row" style="margin-top:8px; margin-bottom:8px;">
+          <code id="twitch-oauth-callback-url"></code>
+          <button class="btn btn-secondary btn-sm" onclick="copyText('twitch-oauth-callback-url')">Kopyala</button>
+        </div>
+        <ol start="3">
+          <li>Kategori olarak <strong>Chat Bot</strong> seçin, oluşan <strong>Client ID</strong> ve <strong>Client Secret</strong> değerlerini OpenRix'e yapıştırıp <strong>"🔗 Twitch ile Resmi Giriş Yap (OAuth 2.0)"</strong> butonuna basın.</li>
+        </ol>
+      </div>
+
+      <!-- YOUTUBE OFFICIAL GOOGLE CLOUD -->
+      <div class="step-box" style="border-color: rgba(255, 0, 0, 0.35);">
+        <h4 style="color:#ff6b6b;">❤️ 3. YouTube Data API v3 (Google Cloud Console)</h4>
+        <ol>
+          <li><code>https://console.cloud.google.com</code> üzerinden yeni bir proje oluşturup <strong>YouTube Data API v3</strong> kütüphanesini etkinleştirin.</li>
+          <li><strong>Credentials (Kimlik Bilgileri)</strong> menüsünden resmi bir <strong>API Key</strong> (okuma için) ve <strong>OAuth 2.0 Client ID (Web Application)</strong> oluşturun.</li>
+          <li>OAuth 2.0 Client ayarlarında <strong>Authorized redirect URIs</strong> kısmına aşağıdaki adresi ekleyin:</li>
+        </ol>
+        <div class="url-copy-row" style="margin-top:8px; margin-bottom:8px;">
+          <code id="yt-oauth-callback-url"></code>
+          <button class="btn btn-secondary btn-sm" onclick="copyText('yt-oauth-callback-url')">Kopyala</button>
+        </div>
+        <ol start="4">
+          <li><strong>Client ID</strong> ve <strong>Client Secret</strong> bilgilerini OpenRix'teki YouTube kartına yapıştırıp <strong>"🔗 YouTube ile Resmi Giriş Yap (OAuth 2.0)"</strong> butonuna tıklayın.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- NETWORK & REMOTE ACCESS GUIDE MODAL -->
+  <div class="modal-backdrop" id="network-guide-modal">
+    <div class="modal-box" style="max-width:780px;">
+      <div class="modal-header">
+        <div>
+          <h2 style="font-size:19px; font-weight:800;">🌐 Sunucu & Uzaktan Erişim Rehberi</h2>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+            Teknik bilgi gerektirmeden aynı ağdan (ev içi) veya farklı ağdan (internetten) OpenRix'e bağlanın.
+          </p>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="closeNetworkGuide()">✕ Kapat</button>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="net-tab-btn-lan" onclick="switchNetTab('lan')">🏠 1. Aynı Ağ (Ev İçi / LAN)</button>
+        <button class="btn btn-secondary btn-sm" id="net-tab-btn-wan" onclick="switchNetTab('wan')">🌍 2. Farklı Ağ (İnternetten Uzaktan Erişim)</button>
+      </div>
+
+      <!-- SAME NETWORK (LAN) -->
+      <div id="net-pane-lan">
+        <div class="step-box" style="border-color: rgba(83, 252, 24, 0.35);">
+          <h4>📡 Sunucunuzun Otomatik Algılanan Yerel Ağ (LAN) Adresleri</h4>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+            Yayın bilgisayarınız ve telefonunuz aynı Wi-Fi / modeme bağlıysa aşağıdaki adresleri doğrudan kullanabilirsiniz:
+          </p>
+          <label style="font-size:11px; font-weight:700; color:var(--text-muted);">Yönetim Paneli (Aynı Ağdan):</label>
+          <div class="url-copy-row" style="margin-bottom:8px;">
+            <code id="net-lan-dashboard">Yükleniyor...</code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('net-lan-dashboard')">Kopyala</button>
+          </div>
+          <label style="font-size:11px; font-weight:700; color:var(--text-muted);">OBS Chat Overlay (Aynı Ağdan):</label>
+          <div class="url-copy-row" style="margin-bottom:8px;">
+            <code id="net-lan-chat">Yükleniyor...</code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('net-lan-chat')">Kopyala</button>
+          </div>
+          <label style="font-size:11px; font-weight:700; color:var(--text-muted);">Telefon / Tablet Canlı Kumanda (/dock):</label>
+          <div class="url-copy-row">
+            <code id="net-lan-dock">Yükleniyor...</code>
+            <button class="btn btn-secondary btn-sm" onclick="copyText('net-lan-dock')">Kopyala</button>
+          </div>
+        </div>
+
+        <div class="step-box">
+          <h4>🛠️ Aynı Ağda Bağlantı Açılmıyorsa 2 Adım (Pop!_OS / Ubuntu)</h4>
+          <ol>
+            <li>Sunucu güvenlik duvarında 3000 portuna izin verin:
+              <div class="url-copy-row" style="margin:6px 0;">
+                <code id="net-cmd-ufw">sudo ufw allow 3000/tcp</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyText('net-cmd-ufw')">Kopyala</button>
+              </div>
+            </li>
+            <li>Modem arayüzünden sunucunuzun IP adresini <strong>Statik Yerel IP (DHCP Rezervasyonu)</strong> yapın ki elektrik kesintisinde IP değişmesin.</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- DIFFERENT NETWORK (WAN / REMOTE) -->
+      <div id="net-pane-wan" style="display:none;">
+        <div class="step-box" id="net-security-warn" style="border-color: rgba(248, 113, 113, 0.5); background: rgba(239, 68, 68, 0.08);">
+          <h4 style="color:#f87171;">🔒 Önce Güvenlik: Panel Şifresini Açın!</h4>
+          <p style="font-size:12px;">
+            OpenRix'i internete açmadan önce mutlaka <strong>Güvenlik &amp; Yedekleme</strong> sekmesinden güçlü bir şifre belirleyin. Modemden doğrudan 3000 portu açmak yerine aşağıdaki güvenli yöntemlerden birini kullanın.
+          </p>
+        </div>
+
+        <div class="step-box" style="border-color: rgba(83, 252, 24, 0.35);">
+          <h4>☁️ Yöntem A: Cloudflare Tunnel (Port Açmadan, Ücretsiz HTTPS — Önerilen)</h4>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+            Hem dışarıdan telefon/PC ile erişim hem de <strong>Kick Resmi Webhook</strong> için en kolay ve güvenli yoldur:
+          </p>
+          <ol>
+            <li>Sunucuya <code>cloudflared</code> kurun ve tek komutla geçici HTTPS linki alın:
+              <div class="url-copy-row" style="margin:6px 0;">
+                <code id="net-cmd-cf">cloudflared tunnel --url http://localhost:3000</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyText('net-cmd-cf')">Kopyala</button>
+              </div>
+            </li>
+            <li>Kalıcı kendi domaininiz (<code>https://bot.siteniz.com</code>) için Cloudflare Zero Trust -> Tunnels ekranından tüneli <code>localhost:3000</code> adresine yönlendirin ve <code>docker-compose.yml</code> dosyasına <code>TRUST_PROXY=true</code> ekleyin.</li>
+          </ol>
+        </div>
+
+        <div class="step-box" style="border-color: rgba(145, 70, 255, 0.35);">
+          <h4 style="color:#b388ff;">🛡️ Yöntem B: Tailscale (Sadece Senin Cihazların İçin Sıfır Ayar VPN)</h4>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+            Sunucunuz internete hiç açılmasın ama siz telefonunuzdan (4G/5G) veya başka bir evden bağlanabilin:
+          </p>
+          <ol>
+            <li>Sunucuda Tailscale kurup giriş yapın:
+              <div class="url-copy-row" style="margin:6px 0;">
+                <code id="net-cmd-ts">curl -fsSL https://tailscale.com/install.sh | sh &amp;&amp; sudo tailscale up</code>
+                <button class="btn btn-secondary btn-sm" onclick="copyText('net-cmd-ts')">Kopyala</button>
+              </div>
+            </li>
+            <li><code>tailscale ip -4</code> komutuyla aldığınız özel IP'ye, Tailscale yüklü telefonunuzdan <code>http://100.x.y.z:3000</code> şeklinde bağlanın.</li>
+          </ol>
+        </div>
+
+        <p style="font-size:12px; color:var(--text-muted); margin-top:8px;">
+          📘 Tüm detaylı adımlar (VPS + Caddy otomatik SSL dahil) proje klasöründeki <code>GUIDE-NETWORK.tr.md</code> ve <code>GUIDE-NETWORK.md</code> dosyalarında yer alır.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Ayarlar kaydedildi!</div>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>

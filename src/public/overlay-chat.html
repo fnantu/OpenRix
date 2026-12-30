@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Chat Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Montserrat:wght@600;700;800&family=Poppins:wght@500;600;700;800&family=Rubik:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <style id="base-style">
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #ffffff;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #chat-wrapper {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: var(--chat-align, stretch);
+      padding: 14px 16px;
+      gap: var(--msg-gap, 8px);
+      max-height: 100vh;
+      pointer-events: none;
+    }
+
+    .chat-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      width: 100%;
+      max-width: var(--chat-max-w, 100%);
+      line-height: 1.4;
+      word-break: break-word;
+      transform-origin: bottom left;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .chat-row.fading-out {
+      opacity: 0 !important;
+      transform: translateY(-10px) scale(0.97) !important;
+    }
+
+    /* Themes */
+    body.theme-glass .chat-row {
+      background: var(--bg-rgba, rgba(15, 18, 25, 0.72));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-left: 3px solid var(--user-color, #53fc18);
+      padding: 8px 12px;
+      border-radius: var(--radius, 10px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    body.theme-neon .chat-row {
+      background: var(--bg-rgba, rgba(8, 10, 16, 0.85));
+      border: 1px solid var(--user-color, #53fc18);
+      padding: 8px 12px;
+      border-radius: var(--radius, 8px);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--user-color, #53fc18) 35%, transparent);
+    }
+
+    body.theme-minimal .chat-row {
+      background: transparent;
+      padding: 3px 4px;
+      text-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.95),
+        0 0 6px rgba(0, 0, 0, 0.85);
+    }
+
+    body.theme-boxed .chat-row {
+      background: var(--bg-rgba, #141720);
+      border-radius: var(--radius, 6px);
+      padding: 9px 13px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Animations */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideLeft {
+      from { opacity: 0; transform: translateX(-24px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes popIn {
+      0%   { opacity: 0; transform: scale(0.85); }
+      70%  { transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    body.anim-slide-up .chat-row   { animation: slideUp 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+    body.anim-slide-left .chat-row { animation: slideLeft 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+    body.anim-fade .chat-row       { animation: fadeIn 0.25s ease forwards; }
+    body.anim-pop .chat-row        { animation: popIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+
+    /* Elements */
+    .platform-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      font-weight: 800;
+      font-size: 11px;
+    }
+
+    .platform-kick {
+      background: #53fc18;
+      color: #050805;
+    }
+
+    .platform-twitch {
+      background: #9146FF;
+      color: #ffffff;
+    }
+
+    .platform-youtube {
+      background: #FF0000;
+      color: #ffffff;
+    }
+
+    .platform-system {
+      background: #00e5ff;
+      color: #050805;
+    }
+
+    .chat-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chat-time {
+      font-size: 0.78em;
+      color: rgba(255, 255, 255, 0.55);
+      margin-right: 6px;
+      font-weight: 500;
+    }
+
+    .badges-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .role-badge {
+      display: inline-block;
+      font-size: 0.65em;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .role-broadcaster { background: #ff1744; color: #fff; }
+    .role-moderator   { background: #00e676; color: #051b0c; }
+    .role-vip         { background: #e040fb; color: #fff; }
+    .role-subscriber  { background: #ffab00; color: #191200; }
+    .role-bot         { background: #00b0ff; color: #001824; }
+
+    .chat-author {
+      font-weight: 800;
+      color: var(--user-color, #53fc18);
+      margin-right: 5px;
+    }
+
+    .chat-text {
+      color: var(--text-color, #f4f6fb);
+      font-weight: 500;
+    }
+
+    .chat-emote {
+      height: 1.45em;
+      vertical-align: middle;
+      margin: -2px 2px 0 2px;
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body class="theme-glass anim-slide-up">
+  <div id="chat-wrapper"></div>
+
+  <script>
+    const wrapper = document.getElementById('chat-wrapper');
+    const customCssEl = document.getElementById('custom-user-css');
+    const params = new URLSearchParams(window.location.search);
+
+    let config = {
+      theme: params.get('theme') || 'glass',
+      fontFamily: 'Inter',
+      fontSize: Number(params.get('fontSize')) || 16,
+      maxWidth: 460,
+      borderRadius: 10,
+      messageGap: 8,
+      alignment: 'left',
+      backgroundColor: '#0f1219',
+      backgroundOpacity: 72,
+      textColor: '#f4f6fb',
+      fadeOutSeconds: params.get('fade') !== null ? Number(params.get('fade')) : 20,
+      maxMessages: Number(params.get('max')) || 8,
+      showPlatformIcon: true,
+      showBadges: true,
+      showTimestamps: false,
+      hideBotMessages: false,
+      hideCommands: false,
+      animation: params.get('anim') || 'slide-up',
+      customCss: ''
+    };
+
+    function hexToRgba(hex, opacityPct) {
+      const clean = String(hex || '#0f1219').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 15;
+      const g = parseInt(full.slice(2, 4), 16) || 18;
+      const b = parseInt(full.slice(4, 6), 16) || 25;
+      const a = Math.max(0, Math.min(1, Number(opacityPct ?? 72) / 100));
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function applyConfig(newCfg) {
+      config = { ...config, ...newCfg };
+      if (params.get('theme')) config.theme = params.get('theme');
+      if (params.get('fontSize')) config.fontSize = Number(params.get('fontSize'));
+      if (params.get('fade') !== null) config.fadeOutSeconds = Number(params.get('fade'));
+      if (params.get('max')) config.maxMessages = Number(params.get('max'));
+      if (params.get('anim')) config.animation = params.get('anim');
+
+      document.body.className = `theme-${config.theme} anim-${config.animation}`;
+      document.body.style.fontFamily = `'${config.fontFamily || 'Inter'}', -apple-system, BlinkMacSystemFont, sans-serif`;
+      wrapper.style.fontSize = `${config.fontSize || 16}px`;
+      document.documentElement.style.setProperty('--chat-max-w', config.maxWidth > 0 ? `${config.maxWidth}px` : '100%');
+      document.documentElement.style.setProperty('--radius', `${config.borderRadius ?? 10}px`);
+      document.documentElement.style.setProperty('--msg-gap', `${config.messageGap ?? 8}px`);
+      document.documentElement.style.setProperty('--chat-align', config.alignment === 'right' ? 'flex-end' : 'flex-start');
+      document.documentElement.style.setProperty('--bg-rgba', hexToRgba(config.backgroundColor, config.backgroundOpacity));
+      document.documentElement.style.setProperty('--text-color', config.textColor || '#f4f6fb');
+      customCssEl.textContent = config.customCss || '';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeColor(color) {
+      const c = String(color || '').trim();
+      return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#53fc18';
+    }
+
+    function getPlatformIconHtml(platform) {
+      if (!config.showPlatformIcon) return '';
+      const safePlat = ['kick', 'twitch', 'youtube', 'system'].includes(platform) ? platform : 'kick';
+      const labels = {
+        kick: 'K',
+        twitch: 'Tw',
+        youtube: 'YT',
+        system: '★'
+      };
+      const label = labels[safePlat] || 'K';
+      return `<div class="platform-badge platform-${safePlat}">${label}</div>`;
+    }
+
+    function getBadgesHtml(badges) {
+      if (!config.showBadges || !Array.isArray(badges) || badges.length === 0) return '';
+      const items = badges.slice(0, 3).map((b) => {
+        const type = String(b.type || '').toLowerCase();
+        let cls = 'role-subscriber';
+        if (type.includes('broadcaster') || type.includes('owner')) cls = 'role-broadcaster';
+        else if (type.includes('mod')) cls = 'role-moderator';
+        else if (type.includes('vip') || type.includes('founder') || type.includes('og')) cls = 'role-vip';
+        else if (type.includes('bot')) cls = 'role-bot';
+        return `<span class="role-badge ${cls}">${escapeHtml(b.label || type)}</span>`;
+      });
+      return `<span class="badges-wrap">${items.join('')}</span>`;
+    }
+
+    function renderChatMessage(msg) {
+      if (config.hideBotMessages && msg.isBot) return;
+      if (config.hideCommands && String(msg.message || '').trim().startsWith('!')) return;
+
+      const row = document.createElement('div');
+      row.className = 'chat-row';
+      row.dataset.id = String(msg.id || '');
+      row.style.setProperty('--user-color', sanitizeColor(msg.color));
+
+      const timeStr = config.showTimestamps
+        ? `<span class="chat-time">${new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>`
+        : '';
+
+      const safeMessageHtml = msg.htmlMessage || escapeHtml(msg.message);
+
+      row.innerHTML = `
+        ${getPlatformIconHtml(msg.platform)}
+        <div class="chat-content">
+          ${timeStr}
+          ${getBadgesHtml(msg.badges)}
+          <span class="chat-author">${escapeHtml(msg.displayName || msg.username)}:</span>
+          <span class="chat-text">${safeMessageHtml}</span>
+        </div>
+      `;
+
+      wrapper.appendChild(row);
+
+      // Enforce maxMessages
+      while (wrapper.children.length > (config.maxMessages || 8)) {
+        wrapper.removeChild(wrapper.firstElementChild);
+      }
+
+      // Schedule Fade Out if fadeOutSeconds > 0
+      if (config.fadeOutSeconds > 0) {
+        setTimeout(() => {
+          if (!row.parentElement) return;
+          row.classList.add('fading-out');
+          setTimeout(() => {
+            if (row.parentElement) row.remove();
+          }, 480);
+        }, config.fadeOutSeconds * 1000);
+      }
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init') {
+            if (data.chatOverlay) applyConfig(data.chatOverlay);
+            if (Array.isArray(data.recentMessages)) {
+              wrapper.innerHTML = '';
+              data.recentMessages.slice(-(config.maxMessages || 8)).forEach(renderChatMessage);
+            }
+          } else if (event === 'overlay_config') {
+            applyConfig(data);
+          } else if (event === 'chat_message') {
+            renderChatMessage(data);
+          } else if (event === 'clear_chat') {
+            wrapper.innerHTML = '';
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+
+      ws.onclose = () => {
+        setTimeout(connectWs, 3000);
+      };
+    }
+
+    applyConfig(config);
+    connectWs();
+  </script>
+</body>
+</html>

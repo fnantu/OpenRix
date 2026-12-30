@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Live Poll Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=JetBrains+Mono:wght@600;800&family=Montserrat:wght@600;700;800&family=Poppins:wght@600;700;800&family=Rubik:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-color, #ffffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #poll-card {
+      width: var(--poll-width, 460px);
+      max-width: 100%;
+      border-radius: var(--radius, 18px);
+      padding: 18px 20px;
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    body.theme-glass #poll-card {
+      background: var(--bg-rgba, rgba(13, 17, 25, 0.86));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid color-mix(in srgb, var(--accent, #53fc18) 40%, transparent);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    body.theme-neon #poll-card {
+      background: var(--bg-rgba, rgba(8, 10, 16, 0.92));
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #53fc18) 45%, transparent);
+    }
+
+    body.theme-boxed #poll-card {
+      background: var(--bg-rgba, #141720);
+      border-bottom: 3px solid var(--accent, #53fc18);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+    }
+
+    body.theme-minimal #poll-card {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    #poll-card.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .poll-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent, #53fc18);
+      margin-bottom: 6px;
+    }
+
+    .poll-question {
+      font-size: calc(var(--poll-font-size, 15px) * 1.2);
+      font-weight: 800;
+      margin-bottom: 14px;
+      line-height: 1.3;
+      color: var(--text-color, #ffffff);
+    }
+
+    .poll-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .poll-opt {
+      position: relative;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: calc(var(--radius, 18px) * 0.55);
+      overflow: hidden;
+      padding: 10px 12px;
+    }
+
+    .poll-opt-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--accent, #53fc18) 40%, transparent),
+        color-mix(in srgb, var(--accent, #53fc18) 15%, transparent)
+      );
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 0;
+    }
+
+    .poll-opt-row {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: var(--poll-font-size, 15px);
+      font-weight: 700;
+      color: var(--text-color, #ffffff);
+    }
+
+    .opt-cmd {
+      display: inline-block;
+      background: var(--accent, #53fc18);
+      color: #0b0e14;
+      font-weight: 900;
+      font-size: 0.82em;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-right: 8px;
+    }
+
+    .poll-footer {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.72);
+      font-weight: 600;
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body class="theme-glass">
+  <div id="poll-card">
+    <div class="poll-badge" id="poll-badge">📊 CANLI ANKET</div>
+    <div class="poll-question" id="poll-question"></div>
+    <div class="poll-options" id="poll-options"></div>
+    <div class="poll-footer" id="poll-footer">
+      <span id="poll-hint">Oy vermek için sohbete !1, !2 yazın</span>
+      <span id="poll-total">0 oy</span>
+    </div>
+  </div>
+
+  <script>
+    const card = document.getElementById('poll-card');
+    const badgeEl = document.getElementById('poll-badge');
+    const questionEl = document.getElementById('poll-question');
+    const optionsEl = document.getElementById('poll-options');
+    const footerEl = document.getElementById('poll-footer');
+    const hintEl = document.getElementById('poll-hint');
+    const totalEl = document.getElementById('poll-total');
+    const customCssEl = document.getElementById('custom-user-css');
+
+    let styleCfg = {
+      theme: 'glass',
+      accentColor: '#53fc18',
+      backgroundColor: '#0d1119',
+      backgroundOpacity: 86,
+      textColor: '#ffffff',
+      fontFamily: 'Inter',
+      fontSize: 15,
+      width: 460,
+      borderRadius: 18,
+      showVoteCount: true,
+      showPercentage: true,
+      showHint: true,
+      customCss: ''
+    };
+    let latestPoll = null;
+
+    function hexToRgba(hex, opacityPct) {
+      const clean = String(hex || '#0d1119').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 13;
+      const g = parseInt(full.slice(2, 4), 16) || 17;
+      const b = parseInt(full.slice(4, 6), 16) || 25;
+      const a = Math.max(0, Math.min(1, Number(opacityPct ?? 86) / 100));
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function applyStyle(cfg) {
+      styleCfg = { ...styleCfg, ...cfg };
+      document.body.className = `theme-${styleCfg.theme || 'glass'}`;
+      document.body.style.fontFamily = `'${styleCfg.fontFamily || 'Inter'}', -apple-system, BlinkMacSystemFont, sans-serif`;
+      document.documentElement.style.setProperty('--accent', styleCfg.accentColor || '#53fc18');
+      document.documentElement.style.setProperty('--poll-width', `${styleCfg.width || 460}px`);
+      document.documentElement.style.setProperty('--poll-font-size', `${styleCfg.fontSize || 15}px`);
+      document.documentElement.style.setProperty('--radius', `${styleCfg.borderRadius ?? 18}px`);
+      document.documentElement.style.setProperty('--bg-rgba', hexToRgba(styleCfg.backgroundColor, styleCfg.backgroundOpacity));
+      document.documentElement.style.setProperty('--text-color', styleCfg.textColor || '#ffffff');
+      customCssEl.textContent = styleCfg.customCss || '';
+
+      hintEl.style.display = styleCfg.showHint !== false ? 'inline' : 'none';
+      totalEl.style.display = styleCfg.showVoteCount !== false ? 'inline' : 'none';
+      footerEl.style.display = (styleCfg.showHint !== false || styleCfg.showVoteCount !== false) ? 'flex' : 'none';
+
+      if (latestPoll) renderPoll(latestPoll);
+    }
+
+    function renderPoll(poll) {
+      latestPoll = poll;
+      if (!poll || !poll.options || poll.options.length === 0) {
+        card.classList.remove('visible');
+        return;
+      }
+
+      card.classList.add('visible');
+      badgeEl.textContent = poll.active ? '📊 CANLI ANKET (OYLAMA AÇIK)' : '🏁 ANKET SONUCU';
+      questionEl.textContent = poll.question || '';
+      const total = Math.max(0, Number(poll.totalVotes || 0));
+      totalEl.textContent = `Toplam ${total} oy`;
+
+      optionsEl.innerHTML = poll.options
+        .map((opt) => {
+          const pct = total > 0 ? Math.round((opt.votes / total) * 100) : 0;
+          const rightParts = [];
+          if (styleCfg.showPercentage !== false) rightParts.push(`${pct}%`);
+          if (styleCfg.showVoteCount !== false) rightParts.push(`(${opt.votes})`);
+          return `
+            <div class="poll-opt">
+              <div class="poll-opt-fill" style="width:${pct}%"></div>
+              <div class="poll-opt-row">
+                <span><span class="opt-cmd">!${opt.id}</span>${escapeHtml(opt.label)}</span>
+                <span>${rightParts.join(' ')}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init') {
+            if (data.pollOverlay) applyStyle(data.pollOverlay);
+            if (data.poll) renderPoll(data.poll);
+          } else if (event === 'poll_config') {
+            applyStyle(data);
+          } else if (event === 'poll_update') {
+            renderPoll(data);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    applyStyle(styleCfg);
+    connectWs();
+  </script>
+</body>
+</html>

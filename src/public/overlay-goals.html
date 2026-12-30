@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Goal Bar Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=JetBrains+Mono:wght@600;800&family=Montserrat:wght@600;700;800&family=Poppins:wght@600;700;800&family=Rubik:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-color, #ffffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    #goal-card {
+      width: var(--goal-width, 520px);
+      max-width: 100%;
+      padding: 16px 20px;
+      border-radius: var(--radius, 16px);
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    body.theme-glass #goal-card {
+      background: var(--bg-rgba, rgba(13, 17, 25, 0.80));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    body.theme-neon #goal-card {
+      background: var(--bg-rgba, rgba(8, 10, 16, 0.90));
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--accent, #53fc18) 40%, transparent);
+    }
+
+    body.theme-boxed #goal-card {
+      background: var(--bg-rgba, #141720);
+      border-bottom: 3px solid var(--accent, #53fc18);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+    }
+
+    body.theme-minimal #goal-card {
+      background: transparent;
+      padding: 6px 4px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    #goal-card.pulse {
+      transform: scale(1.03);
+      box-shadow: 0 0 28px color-mix(in srgb, var(--accent, #53fc18) 65%, transparent);
+    }
+
+    .goal-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 12px;
+    }
+
+    .goal-title {
+      font-size: var(--goal-font-size, 16px);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: var(--text-color, #ffffff);
+    }
+
+    .goal-stats {
+      font-size: calc(var(--goal-font-size, 16px) * 0.94);
+      font-weight: 800;
+      color: var(--accent, #53fc18);
+      white-space: nowrap;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: var(--bar-height, 18px);
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent, #53fc18), color-mix(in srgb, var(--accent, #53fc18) 70%, #ffffff));
+      border-radius: 999px;
+      transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #53fc18) 60%, transparent);
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body class="theme-glass">
+  <div id="goal-card">
+    <div class="goal-header" id="goal-header">
+      <div class="goal-title" id="goal-title">Takipçi Hedefi</div>
+      <div class="goal-stats" id="goal-stats">0 / 100 (0%)</div>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill" id="bar-fill"></div>
+    </div>
+  </div>
+
+  <script>
+    const card = document.getElementById('goal-card');
+    const headerEl = document.getElementById('goal-header');
+    const titleEl = document.getElementById('goal-title');
+    const statsEl = document.getElementById('goal-stats');
+    const fillEl = document.getElementById('bar-fill');
+    const customCssEl = document.getElementById('custom-user-css');
+
+    let lastValue = null;
+    const urlParams = new URLSearchParams(window.location.search);
+    const forcedGoalId = urlParams.get('id');
+
+    function hexToRgba(hex, opacityPct) {
+      const clean = String(hex || '#0d1119').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 13;
+      const g = parseInt(full.slice(2, 4), 16) || 17;
+      const b = parseInt(full.slice(4, 6), 16) || 25;
+      const a = Math.max(0, Math.min(1, Number(opacityPct ?? 80) / 100));
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function renderGoal(cfg) {
+      if (!cfg || !Array.isArray(cfg.goals) || cfg.goals.length === 0) return;
+      document.body.className = `theme-${cfg.theme || 'glass'}`;
+      document.body.style.fontFamily = `'${cfg.fontFamily || 'Inter'}', -apple-system, BlinkMacSystemFont, sans-serif`;
+
+      const targetId = forcedGoalId || cfg.activeGoalId;
+      const goal = cfg.goals.find((g) => g.id === targetId) || cfg.goals[0];
+      if (!goal) return;
+
+      const accent = goal.accentColor || '#53fc18';
+      document.documentElement.style.setProperty('--accent', accent);
+      document.documentElement.style.setProperty('--goal-width', `${cfg.width || 520}px`);
+      document.documentElement.style.setProperty('--bar-height', `${cfg.barHeight || 18}px`);
+      document.documentElement.style.setProperty('--goal-font-size', `${cfg.fontSize || 16}px`);
+      document.documentElement.style.setProperty('--radius', `${cfg.borderRadius ?? 16}px`);
+      document.documentElement.style.setProperty('--bg-rgba', hexToRgba(cfg.backgroundColor, cfg.backgroundOpacity));
+      document.documentElement.style.setProperty('--text-color', cfg.textColor || '#ffffff');
+      customCssEl.textContent = cfg.customCss || '';
+
+      const current = Math.max(0, Number(goal.current || 0));
+      const target = Math.max(1, Number(goal.target || 100));
+      const pct = Math.min(100, Math.round((current / target) * 100));
+
+      const showTitle = cfg.showTitle !== false;
+      const showCount = cfg.showCount !== false;
+      const showPct = cfg.showPercentage !== false;
+
+      titleEl.style.display = showTitle ? 'block' : 'none';
+      titleEl.textContent = goal.title || 'Hedef';
+
+      const parts = [];
+      if (showCount) parts.push(`${current} / ${target}`);
+      if (showPct) parts.push(`(${pct}%)`);
+      statsEl.textContent = parts.join(' ');
+      statsEl.style.display = parts.length ? 'block' : 'none';
+      headerEl.style.display = (showTitle || parts.length) ? 'flex' : 'none';
+
+      fillEl.style.width = `${pct}%`;
+
+      if (lastValue !== null && current > lastValue) {
+        card.classList.add('pulse');
+        setTimeout(() => card.classList.remove('pulse'), 600);
+      }
+      lastValue = current;
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init' && data.goalOverlay) {
+            renderGoal(data.goalOverlay);
+          } else if (event === 'goal_config') {
+            renderGoal(data);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    connectWs();
+  </script>
+</body>
+</html>

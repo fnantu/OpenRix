@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Counter Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=JetBrains+Mono:wght@700;800&family=Montserrat:wght@700;800;900&family=Poppins:wght@700;800&family=Rubik:wght@700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: var(--text-color, #ffffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    #counter-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 24px;
+      border-radius: var(--radius, 14px);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    body.theme-glass #counter-card {
+      background: var(--bg-rgba, rgba(13, 17, 25, 0.82));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-left: 4px solid var(--accent, #53fc18);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    body.theme-neon #counter-card {
+      background: var(--bg-rgba, rgba(8, 10, 16, 0.90));
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--accent, #53fc18) 45%, transparent);
+    }
+
+    body.theme-boxed #counter-card {
+      background: var(--bg-rgba, #141720);
+      border-bottom: 3px solid var(--accent, #53fc18);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    body.theme-minimal #counter-card {
+      background: transparent;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    #counter-card.pop {
+      transform: scale(1.08);
+    }
+
+    .counter-name {
+      font-size: calc(var(--cnt-font-size, 22px) * 0.82);
+      font-weight: 800;
+      color: var(--text-color, #ffffff);
+      opacity: 0.9;
+    }
+
+    .counter-value {
+      font-size: calc(var(--cnt-font-size, 22px) * 1.25);
+      font-weight: 900;
+      color: var(--accent, #53fc18);
+      min-width: 1.4em;
+      text-align: center;
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body class="theme-glass">
+  <div id="counter-card">
+    <span class="counter-name" id="counter-name">Ölüm Sayacı</span>
+    <span class="counter-value" id="counter-value">0</span>
+  </div>
+
+  <script>
+    const card = document.getElementById('counter-card');
+    const nameEl = document.getElementById('counter-name');
+    const valEl = document.getElementById('counter-value');
+    const customCssEl = document.getElementById('custom-user-css');
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const forcedId = urlParams.get('id');
+    let lastVal = null;
+
+    function hexToRgba(hex, opacityPct) {
+      const clean = String(hex || '#0d1119').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 13;
+      const g = parseInt(full.slice(2, 4), 16) || 17;
+      const b = parseInt(full.slice(4, 6), 16) || 25;
+      const a = Math.max(0, Math.min(1, Number(opacityPct ?? 82) / 100));
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function renderCounter(counters, cfg) {
+      if (!Array.isArray(counters) || counters.length === 0) return;
+      const style = cfg || {};
+      const targetId = forcedId || style.activeCounterId;
+      const cnt = counters.find((c) => c.id === targetId) || counters[0];
+      if (!cnt) return;
+
+      document.body.className = `theme-${style.theme || 'glass'}`;
+      document.body.style.fontFamily = `'${style.fontFamily || 'Inter'}', sans-serif`;
+      document.documentElement.style.setProperty('--accent', cnt.accentColor || '#53fc18');
+      document.documentElement.style.setProperty('--cnt-font-size', `${style.fontSize || 22}px`);
+      document.documentElement.style.setProperty('--radius', `${style.borderRadius ?? 14}px`);
+      document.documentElement.style.setProperty('--bg-rgba', hexToRgba(style.backgroundColor, style.backgroundOpacity));
+      document.documentElement.style.setProperty('--text-color', style.textColor || '#ffffff');
+      customCssEl.textContent = style.customCss || '';
+
+      nameEl.textContent = cnt.name || 'Sayaç';
+      valEl.textContent = String(cnt.value ?? 0);
+
+      if (lastVal !== null && cnt.value !== lastVal) {
+        card.classList.add('pop');
+        setTimeout(() => card.classList.remove('pop'), 320);
+      }
+      lastVal = cnt.value;
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init' && data.counters) {
+            renderCounter(data.counters, data.counterOverlay);
+          } else if (event === 'counter_update') {
+            renderCounter(data.counters, data.counterOverlay);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    connectWs();
+  </script>
+</body>
+</html>

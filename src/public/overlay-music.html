@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Music Now Playing Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=JetBrains+Mono:wght@600;700&family=Montserrat:wght@600;700;800&family=Poppins:wght@600;700&family=Rubik:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: var(--text-color, #ffffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    #music-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: var(--music-width, 420px);
+      max-width: 100%;
+      padding: 12px 16px;
+      border-radius: var(--radius, 14px);
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #music-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    body.theme-glass #music-card {
+      background: var(--bg-rgba, rgba(13, 17, 25, 0.84));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-left: 4px solid var(--accent, #53fc18);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    body.theme-neon #music-card {
+      background: var(--bg-rgba, rgba(8, 10, 16, 0.92));
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--accent, #53fc18) 45%, transparent);
+    }
+
+    body.theme-boxed #music-card {
+      background: var(--bg-rgba, #141720);
+      border-bottom: 3px solid var(--accent, #53fc18);
+    }
+
+    body.theme-minimal #music-card {
+      background: transparent;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .music-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .music-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .music-badge {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent, #53fc18);
+      margin-bottom: 3px;
+    }
+
+    .music-title {
+      font-size: var(--music-font-size, 15px);
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-color, #ffffff);
+    }
+
+    .music-meta {
+      font-size: 12px;
+      opacity: 0.75;
+      margin-top: 2px;
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body class="theme-glass">
+  <div id="music-card">
+    <img id="music-thumb" class="music-thumb" alt="Cover" />
+    <div class="music-info">
+      <div class="music-badge">🎵 ŞU AN ÇALIYOR</div>
+      <div class="music-title" id="music-title"></div>
+      <div class="music-meta" id="music-meta"></div>
+    </div>
+  </div>
+
+  <script>
+    const card = document.getElementById('music-card');
+    const thumb = document.getElementById('music-thumb');
+    const titleEl = document.getElementById('music-title');
+    const metaEl = document.getElementById('music-meta');
+    const customCssEl = document.getElementById('custom-user-css');
+
+    function hexToRgba(hex, opacityPct) {
+      const clean = String(hex || '#0d1119').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 13;
+      const g = parseInt(full.slice(2, 4), 16) || 17;
+      const b = parseInt(full.slice(4, 6), 16) || 25;
+      const a = Math.max(0, Math.min(1, Number(opacityPct ?? 84) / 100));
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function applyStyle(c) {
+      if (!c) return;
+      document.body.className = `theme-${c.theme || 'glass'}`;
+      document.body.style.fontFamily = `'${c.fontFamily || 'Inter'}', sans-serif`;
+      document.documentElement.style.setProperty('--accent', c.accentColor || '#53fc18');
+      document.documentElement.style.setProperty('--music-width', `${c.width || 420}px`);
+      document.documentElement.style.setProperty('--music-font-size', `${c.fontSize || 15}px`);
+      document.documentElement.style.setProperty('--radius', `${c.borderRadius ?? 14}px`);
+      document.documentElement.style.setProperty('--bg-rgba', hexToRgba(c.backgroundColor, c.backgroundOpacity));
+      document.documentElement.style.setProperty('--text-color', c.textColor || '#ffffff');
+      customCssEl.textContent = c.customCss || '';
+    }
+
+    function renderQueue(q) {
+      if (!q || !q.current) {
+        card.classList.remove('visible');
+        return;
+      }
+      thumb.src = `https://img.youtube.com/vi/${q.current.videoId}/mqdefault.jpg`;
+      titleEl.textContent = q.current.title || q.current.videoId;
+      const waitCount = Array.isArray(q.queue) ? q.queue.length : 0;
+      metaEl.textContent = `İsteyen: ${q.current.requestedBy} • Sırada: ${waitCount}`;
+      card.classList.add('visible');
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init') {
+            if (data.musicOverlay) applyStyle(data.musicOverlay);
+            if (data.musicState) renderQueue(data.musicState);
+          } else if (event === 'music_update') {
+            if (data.musicOverlay) applyStyle(data.musicOverlay);
+            if (data.queueState) renderQueue(data.queueState);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    connectWs();
+  </script>
+</body>
+</html>

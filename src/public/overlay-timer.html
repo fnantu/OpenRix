@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Subathon Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #timer-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 28px;
+      border-radius: 16px;
+      text-align: center;
+    }
+
+    body.theme-glass #timer-wrap {
+      background: rgba(13, 17, 25, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-bottom: 3px solid var(--accent, #53fc18);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    body.theme-neon #timer-wrap {
+      background: rgba(8, 10, 16, 0.92);
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #53fc18) 50%, transparent);
+    }
+
+    body.theme-boxed #timer-wrap {
+      background: #141720;
+      border-bottom: 4px solid var(--accent, #53fc18);
+    }
+
+    body.theme-minimal #timer-wrap {
+      background: transparent;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+
+    .timer-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent, #53fc18);
+      margin-bottom: 4px;
+    }
+
+    .timer-clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: var(--timer-font-size, 34px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+    }
+
+    .timer-badge {
+      position: absolute;
+      top: -16px;
+      right: -10px;
+      background: var(--accent, #53fc18);
+      color: #080b10;
+      font-size: 13px;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .timer-badge.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="theme-glass">
+  <div id="timer-wrap">
+    <div class="timer-badge" id="timer-badge">+60s</div>
+    <div class="timer-title" id="timer-title">SUBATHON SAYACI</div>
+    <div class="timer-clock" id="timer-clock">01:00:00</div>
+  </div>
+
+  <script>
+    const titleEl = document.getElementById('timer-title');
+    const clockEl = document.getElementById('timer-clock');
+    const badgeEl = document.getElementById('timer-badge');
+    let badgeTimeout = null;
+
+    function formatTime(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec || 0)));
+      const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const secs = String(s % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function render(state, addedSeconds, reason) {
+      if (!state) return;
+      document.body.className = `theme-${state.theme || 'glass'}`;
+      document.documentElement.style.setProperty('--accent', state.accentColor || '#53fc18');
+      document.documentElement.style.setProperty('--timer-font-size', `${state.fontSize || 34}px`);
+      titleEl.textContent = (state.title || 'SUBATHON SAYACI') + (state.running ? '' : ' (DURAKLATILDI)');
+      clockEl.textContent = formatTime(state.remainingSeconds);
+
+      if (addedSeconds && addedSeconds > 0) {
+        badgeEl.textContent = `+${addedSeconds}sn${reason ? ' (' + reason + ')' : ''}`;
+        badgeEl.classList.add('show');
+        clearTimeout(badgeTimeout);
+        badgeTimeout = setTimeout(() => badgeEl.classList.remove('show'), 2600);
+      }
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init' && data.subathon) {
+            render(data.subathon);
+          } else if (event === 'subathon_update' && data.state) {
+            render(data.state, data.addedSeconds, data.reason);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    connectWs();
+  </script>
+</body>
+</html>

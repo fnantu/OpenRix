@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Live Viewer Count</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    #viewer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: var(--v-font-size, 16px);
+      font-weight: 800;
+    }
+
+    body.theme-glass #viewer-pill {
+      background: rgba(13, 17, 25, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }
+
+    body.theme-neon #viewer-pill {
+      background: rgba(8, 10, 16, 0.92);
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--accent, #53fc18) 45%, transparent);
+    }
+
+    body.theme-boxed #viewer-pill {
+      background: #141720;
+      border-radius: 12px;
+      border-bottom: 3px solid var(--accent, #53fc18);
+    }
+
+    body.theme-minimal #viewer-pill {
+      background: transparent;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+    }
+
+    .v-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .v-total {
+      color: var(--accent, #53fc18);
+      font-weight: 900;
+    }
+
+    .dot-k { color: #53fc18; }
+    .dot-t { color: #9146FF; }
+    .dot-y { color: #ff4444; }
+  </style>
+</head>
+<body class="theme-glass">
+  <div id="viewer-pill"></div>
+
+  <script>
+    const pill = document.getElementById('viewer-pill');
+    let counts = { kick: 0, twitch: 0, youtube: 0, total: 0 };
+    let cfg = { theme: 'glass', fontSize: 16, accentColor: '#53fc18', showBreakdown: true, showTotal: true };
+
+    function render() {
+      document.body.className = `theme-${cfg.theme || 'glass'}`;
+      document.documentElement.style.setProperty('--accent', cfg.accentColor || '#53fc18');
+      document.documentElement.style.setProperty('--v-font-size', `${cfg.fontSize || 16}px`);
+
+      const parts = [];
+      if (cfg.showTotal !== false) {
+        parts.push(`<span class="v-item v-total">👁️ ${Number(counts.total || 0)}</span>`);
+      }
+      if (cfg.showBreakdown !== false) {
+        parts.push(`<span class="v-item"><span class="dot-k">●</span> ${Number(counts.kick || 0)}</span>`);
+        parts.push(`<span class="v-item"><span class="dot-t">●</span> ${Number(counts.twitch || 0)}</span>`);
+        parts.push(`<span class="v-item"><span class="dot-y">●</span> ${Number(counts.youtube || 0)}</span>`);
+      }
+      pill.innerHTML = parts.join('<span style="opacity:0.3;">|</span>');
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init') {
+            if (data.viewerCounts) counts = data.viewerCounts;
+            if (data.viewerOverlay) cfg = { ...cfg, ...data.viewerOverlay };
+            render();
+          } else if (event === 'viewer_update') {
+            if (data.counts) counts = data.counts;
+            if (data.config) cfg = { ...cfg, ...data.config };
+            render();
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    render();
+    connectWs();
+  </script>
+</body>
+</html>

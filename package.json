@@ -1,0 +1,40 @@
+{
+  "name": "openrix",
+  "version": "1.4.0",
+  "description": "Open-source, self-hosted multi-platform streaming chatbot & OBS overlay suite (BotRix alternative for Kick, Twitch, and YouTube).",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "test": "npm run build && node tests/e2e.test.js",
+    "test:security": "npm run build && node tests/security.test.js"
+  },
+  "keywords": [
+    "kick",
+    "twitch",
+    "youtube",
+    "chatbot",
+    "obs",
+    "overlay",
+    "botrix",
+    "streaming",
+    "self-hosted",
+    "openrix"
+  ],
+  "author": "OpenRix Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

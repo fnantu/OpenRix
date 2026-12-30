@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Stream Labels Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=JetBrains+Mono:wght@600;700&family=Montserrat:wght@600;700;800&family=Poppins:wght@600;700&family=Rubik:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: var(--text-color, #ffffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    #labels-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      border-radius: var(--radius, 12px);
+      font-size: var(--lbl-font-size, 14px);
+      font-weight: 700;
+    }
+
+    body.theme-glass #labels-bar {
+      background: var(--bg-rgba, rgba(13, 17, 25, 0.82));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }
+
+    body.theme-neon #labels-bar {
+      background: var(--bg-rgba, rgba(8, 10, 16, 0.90));
+      border: 2px solid var(--accent, #53fc18);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--accent, #53fc18) 40%, transparent);
+    }
+
+    body.theme-boxed #labels-bar {
+      background: var(--bg-rgba, #141720);
+      border-bottom: 3px solid var(--accent, #53fc18);
+    }
+
+    body.theme-minimal #labels-bar {
+      background: transparent;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .lbl-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lbl-key {
+      opacity: 0.72;
+      font-weight: 600;
+    }
+
+    .lbl-val {
+      color: var(--accent, #53fc18);
+      font-weight: 800;
+    }
+
+    .lbl-sep {
+      opacity: 0.4;
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body class="theme-glass">
+  <div id="labels-bar"></div>
+
+  <script>
+    const bar = document.getElementById('labels-bar');
+    const customCssEl = document.getElementById('custom-user-css');
+
+    let currentLabels = {
+      latestFollower: '-',
+      latestSubscriber: '-',
+      latestGift: '-',
+      latestRaid: '-',
+      topTipper: '-',
+      topTipAmount: 0
+    };
+    let currentConfig = {
+      theme: 'glass',
+      fontFamily: 'Inter',
+      fontSize: 14,
+      borderRadius: 12,
+      backgroundColor: '#0d1119',
+      backgroundOpacity: 82,
+      textColor: '#ffffff',
+      accentColor: '#53fc18',
+      showFollower: true,
+      showSubscriber: true,
+      showTip: true,
+      showRaid: false,
+      separator: '•',
+      customCss: ''
+    };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function hexToRgba(hex, opacityPct) {
+      const clean = String(hex || '#0d1119').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 13;
+      const g = parseInt(full.slice(2, 4), 16) || 17;
+      const b = parseInt(full.slice(4, 6), 16) || 25;
+      const a = Math.max(0, Math.min(1, Number(opacityPct ?? 82) / 100));
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function render() {
+      const c = currentConfig;
+      const l = currentLabels;
+      document.body.className = `theme-${c.theme || 'glass'}`;
+      document.body.style.fontFamily = `'${c.fontFamily || 'Inter'}', sans-serif`;
+      document.documentElement.style.setProperty('--accent', c.accentColor || '#53fc18');
+      document.documentElement.style.setProperty('--lbl-font-size', `${c.fontSize || 14}px`);
+      document.documentElement.style.setProperty('--radius', `${c.borderRadius ?? 12}px`);
+      document.documentElement.style.setProperty('--bg-rgba', hexToRgba(c.backgroundColor, c.backgroundOpacity));
+      document.documentElement.style.setProperty('--text-color', c.textColor || '#ffffff');
+      customCssEl.textContent = c.customCss || '';
+
+      const items = [];
+      if (c.showFollower !== false) {
+        items.push(`<span class="lbl-item"><span class="lbl-key">💚 Son Takipçi:</span> <span class="lbl-val">${escapeHtml(l.latestFollower || '-')}</span></span>`);
+      }
+      if (c.showSubscriber !== false) {
+        items.push(`<span class="lbl-item"><span class="lbl-key">⭐ Son Abone:</span> <span class="lbl-val">${escapeHtml(l.latestSubscriber || '-')}</span></span>`);
+      }
+      if (c.showTip !== false) {
+        const tipVal = l.topTipAmount > 0 ? `${l.topTipper} (${l.topTipAmount})` : (l.topTipper || '-');
+        items.push(`<span class="lbl-item"><span class="lbl-key">💎 En Yüksek Destek:</span> <span class="lbl-val">${escapeHtml(tipVal)}</span></span>`);
+      }
+      if (c.showRaid) {
+        items.push(`<span class="lbl-item"><span class="lbl-key">🚀 Son Raid:</span> <span class="lbl-val">${escapeHtml(l.latestRaid || '-')}</span></span>`);
+      }
+
+      const sep = `<span class="lbl-sep">${escapeHtml(c.separator || '•')}</span>`;
+      bar.innerHTML = items.join(sep);
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init') {
+            if (data.streamLabels) currentLabels = { ...currentLabels, ...data.streamLabels };
+            if (data.labelsOverlay) currentConfig = { ...currentConfig, ...data.labelsOverlay };
+            render();
+          } else if (event === 'labels_update') {
+            if (data.labels) currentLabels = { ...currentLabels, ...data.labels };
+            if (data.config) currentConfig = { ...currentConfig, ...data.config };
+            render();
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    render();
+    connectWs();
+  </script>
+</body>
+</html>

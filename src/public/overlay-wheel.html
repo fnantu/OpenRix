@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRix — OBS Wheel of Fortune</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #wheel-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    #wheel-stage.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .wheel-pointer {
+      width: 0;
+      height: 0;
+      border-left: 16px solid transparent;
+      border-right: 16px solid transparent;
+      border-top: 28px solid #ffffff;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7));
+      margin-bottom: -10px;
+      z-index: 10;
+    }
+
+    #wheel-canvas {
+      border-radius: 50%;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 0 6px rgba(255, 255, 255, 0.18);
+    }
+
+    #wheel-result {
+      margin-top: 14px;
+      padding: 10px 22px;
+      background: rgba(12, 15, 22, 0.90);
+      border: 2px solid #53fc18;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: 900;
+      text-align: center;
+      min-height: 46px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #wheel-result.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="wheel-stage">
+    <div class="wheel-pointer"></div>
+    <canvas id="wheel-canvas" width="340" height="340"></canvas>
+    <div id="wheel-result"></div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('wheel-stage');
+    const canvas = document.getElementById('wheel-canvas');
+    const ctx = canvas.getContext('2d');
+    const resultEl = document.getElementById('wheel-result');
+
+    let wheelCfg = {
+      title: 'Şans Çarkı',
+      spinDurationSeconds: 5,
+      segments: [
+        { label: '2x Puan', color: '#53fc18' },
+        { label: 'Şarkı Seçimi', color: '#9146FF' },
+        { label: 'VIP', color: '#00e5ff' },
+        { label: '10 Şınav', color: '#ff4081' }
+      ]
+    };
+
+    let currentAngle = 0;
+    let hideTimeout = null;
+
+    function drawWheel(angle) {
+      const segs = wheelCfg.segments || [];
+      if (segs.length < 2) return;
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const r = cx - 4;
+      const arc = (Math.PI * 2) / segs.length;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      segs.forEach((seg, i) => {
+        const start = angle + i * arc;
+        const end = start + arc;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, start, end);
+        ctx.closePath();
+        ctx.fillStyle = seg.color || '#53fc18';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + arc / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0b0e14';
+        ctx.font = '800 15px Inter, sans-serif';
+        ctx.fillText(String(seg.label || '').slice(0, 18), r - 16, 5);
+        ctx.restore();
+      });
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fillStyle = '#0d1119';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+
+    function spinToWinner(payload) {
+      if (payload.wheel) wheelCfg = payload.wheel;
+      const segs = wheelCfg.segments || [];
+      if (segs.length < 2) return;
+
+      clearTimeout(hideTimeout);
+      resultEl.classList.remove('show');
+      stage.classList.add('visible');
+
+      const arc = (Math.PI * 2) / segs.length;
+      const pointerAngle = -Math.PI / 2;
+      const targetCenter = payload.winnerIndex * arc + arc / 2;
+      const desiredMod = ((pointerAngle - targetCenter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const currentMod = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const deltaMod = ((desiredMod - currentMod) + Math.PI * 2) % (Math.PI * 2);
+      const extraTurns = 6 * Math.PI * 2;
+      const startAngle = currentAngle;
+      const targetAngle = startAngle + extraTurns + deltaMod;
+
+      const duration = Math.max(2, Number(wheelCfg.spinDurationSeconds || 5)) * 1000;
+      const startTime = performance.now();
+
+      function animate(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        currentAngle = startAngle + (targetAngle - startAngle) * eased;
+        drawWheel(currentAngle);
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          resultEl.textContent = `🏆 ${payload.winnerLabel}!`;
+          resultEl.style.borderColor = payload.winnerColor || '#53fc18';
+          resultEl.classList.add('show');
+          hideTimeout = setTimeout(() => {
+            stage.classList.remove('visible');
+          }, 5000);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function connectWs() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      ws.onmessage = (ev) => {
+        try {
+          const { event, data } = JSON.parse(ev.data);
+          if (event === 'init' && data.wheel) {
+            wheelCfg = data.wheel;
+            drawWheel(currentAngle);
+          } else if (event === 'wheel_config') {
+            wheelCfg = data;
+            drawWheel(currentAngle);
+          } else if (event === 'wheel_spin') {
+            spinToWinner(data);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      ws.onclose = () => setTimeout(connectWs, 3000);
+    }
+
+    drawWheel(currentAngle);
+    connectWs();
+  </script>
+</body>
+</html>
